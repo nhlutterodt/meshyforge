@@ -1,7 +1,10 @@
 // src/components/gallery/AssetPreview3D.tsx
 // Source: FRD FR-PREV-01–04, TSS §7.4
 // Source: ADR-0010 — animation playback (VP-15, VP-16, VP-17)
-// Lazy-loaded for code-splitting (three-vendor chunk)
+// Lazy-loaded so Three.js / R3F / drei stay out of the startup closure — see
+// BDL-02 and ADR-0024. Named as a graph property, not a chunk name: Rollup names
+// this chunk after the module, and `npm run bundle:check` asserts no /three/
+// chunk is statically reachable from the entry.
 
 import { ErrorBoundary } from '@components/common/ErrorBoundary';
 import { Button } from '@components/ui/button';

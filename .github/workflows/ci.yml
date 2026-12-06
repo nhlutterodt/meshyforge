@@ -118,6 +118,15 @@ jobs:
       - run: npx biome check src/ scripts/
       - run: npx tsc --noEmit
       - run: npm run test:guardrails
+      # BDL-01/BDL-02 (UI_UX_Documentation.md §6.3) enforced as a control rather
+      # than prose — the same remedy ADR-0017 applied to DEP-06. Unlike the steps
+      # above this needs a real build: the check walks dist/index.html and the
+      # STATIC import graph of the emitted chunks, then fails if any /three/ chunk
+      # is reachable from the entry or the gzipped startup closure exceeds budget.
+      # Folded into this job instead of a new one so the PR does not pay a second
+      # `npm ci`; frontend-checks already gates build-smoke.
+      - run: npm run build
+      - run: npm run bundle:check
 
   # ─── Frontend Tests ──────────────────────────────────────
   frontend-tests:

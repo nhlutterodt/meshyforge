@@ -4,8 +4,8 @@
 | Field | Value |
 |---|---|
 | **Project Name** | MeshyForge |
-| **Version** | 1.0.2 (MVP) |
-| **Date** | 2026-10-30 |
+| **Version** | 1.0.3 (MVP) |
+| **Date** | 2026-12-04 |
 | **Hosting** | GitHub (personal repository) |
 | **License** | MIT |
 | **Status** | Design Phase |
@@ -1840,7 +1840,7 @@ Frontend Error Display
 | **3D preview** | Only the selected asset loads a 3D viewer. Gallery cards use 2D thumbnail PNGs. |
 | **SQLite queries** | Indexed by `status`, `meshy_type`, `created_at`, `favorite`. Gallery query is a single `SELECT * ORDER BY created_at DESC`. |
 | **Memory** | Assets are loaded in paginated batches (50 at a time). TanStack Query cache holds the current page + 1. |
-| **Bundle size** | Tauri webview loads only the current route. Code-splitting via React lazy() for heavy panels (3D viewer, Creative Lab). |
+| **Bundle size** | Tauri webview loads only the current route. Code-splitting via `React.lazy()` for the 3D viewer and all nine generate panels. No `manualChunks` vendor splitting (ADR-0024/BDL-07) — it creates static edges that defeat lazy boundaries, and Tauri embeds `frontendDist` so there is no HTTP cache to preserve. Startup closure ≤ 185 KB gzipped, enforced by `npm run bundle:check`. |
 | **Download concurrency** | Max 3 concurrent downloads (semaphore in Rust). Prevents overwhelming the network. |
 | **File storage** | Assets are stored in per-task directories. Orphaned directories (asset deleted from DB) are cleaned up on app startup. |
 

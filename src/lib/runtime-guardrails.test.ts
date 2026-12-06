@@ -6,6 +6,7 @@ import providerSource from '../../src-tauri/src/provider/meshy.rs?raw';
 import providerModSource from '../../src-tauri/src/provider/mod.rs?raw';
 import tauriConfigSource from '../../src-tauri/tauri.conf.json?raw';
 import viteConfigSource from '../../vite.config.ts?raw';
+import routesSource from '../app/routes.tsx?raw';
 import taskPickerSource from '../components/common/AssetTaskPicker.tsx?raw';
 import exportDialogSource from '../components/export/ExportDialog.tsx?raw';
 import assetCardSource from '../components/gallery/AssetCard.tsx?raw';
@@ -181,6 +182,57 @@ describe('runtime regression guardrails', () => {
       /invoke<boolean>\('validate_api_key',\s*\{\s*key:\s*apiKey\s*\}\)/,
     );
     expect(useApiKeySource).not.toMatch(/invoke\('set_api_key',\s*\{\s*key:\s*apiKey\s*\}\)/);
+  });
+
+  it('keeps Three.js and the generate panels off the startup path (BDL-02/BDL-03)', () => {
+    // BDL-02: `manualChunks` claiming `@react-three/fiber` drags its transitives
+    // (`scheduler`, `react-reconciler`) into that named chunk. The entry needs
+    // `scheduler` via react-dom, so Rollup adds a hard STATIC edge from the entry
+    // to the whole Three.js chunk; dist/index.html then emits a `modulepreload`
+    // for it and the `React.lazy()` boundary in AssetDetail.tsx is silently
+    // defeated. Measured: 1108 KB — 66.6% of the startup closure — parsed at
+    // launch for 3D code reachable only from Gallery -> select an asset.
+    // Restating the rule in function form reproduces the same edge, so the config
+    // must not claim these packages at all. The artifact-level guard is
+    // `npm run bundle:check` (walks the built chunk graph); this source-level
+    // guard fails earlier and needs no build.
+    //
+    // Strip line comments first: vite.config.ts explains this rule at length and
+    // the prose contains the word `manualChunks`.
+    const viteCode = viteConfigSource
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+    expect(viteCode).not.toMatch(/manualChunks/);
+
+    // BDL-03: every generate panel is lazy-loaded, so only the active tab's chunk
+    // is fetched. All nine are NAMED exports, hence the `.then(m => ({ default:
+    // m.X }))` form — the `React.lazy(() => import('./X'))` snippet in §6.3
+    // assumed a default export and would have resolved to `undefined`.
+    for (const panel of [
+      'TextTo3DPanel',
+      'ImageTo3DPanel',
+      'MultiImagePanel',
+      'PostProcessPanel',
+      'RiggingPanel',
+      'AnimationPanel',
+      'ImageGenPanel',
+      'PrintPanel',
+      'CreativeLabPanel',
+    ]) {
+      expect(routesSource, `${panel} must not be statically imported`).not.toMatch(
+        new RegExp(`^import\\s*\\{[^}]*\\b${panel}\\b`, 'm'),
+      );
+      expect(routesSource, `${panel} must be lazy-loaded`).toContain(`default: m.${panel}`);
+    }
+
+    // Suspense must sit INSIDE the ErrorBoundary: a rejected dynamic import
+    // surfaces as a render error, which only an ancestor boundary can catch.
+    // Matched literally — `[^>]*` cannot span `fallback={<X />}` because the
+    // nested JSX contains a `>` of its own.
+    expect(routesSource).toMatch(
+      /<ErrorBoundary\s+fallback=\{<GeneratePanelFallback \/>\}>\s*<Suspense/,
+    );
   });
 
   it('keeps every version source equal to package.json (ADR-0013, REL-06)', () => {

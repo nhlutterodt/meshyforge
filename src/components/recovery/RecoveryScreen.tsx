@@ -127,8 +127,8 @@ export function RecoveryScreen({ status }: RecoveryScreenProps) {
           {confirmingStartFresh ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Starting fresh creates a new empty library. Your library history is preserved in
-                the quarantine copy, and your downloaded model files are untouched. This cannot be
+                Starting fresh creates a new empty library. Your library history is preserved in the
+                quarantine copy, and your downloaded model files are untouched. This cannot be
                 undone from the app.
               </p>
               <div className="flex gap-2">

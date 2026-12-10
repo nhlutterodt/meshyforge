@@ -4,6 +4,8 @@
 
 pub mod app_state;
 pub mod commands;
+pub mod convert;
+pub mod formats;
 pub mod glb;
 pub mod meshy;
 pub mod provider;
@@ -78,6 +80,11 @@ pub fn add_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bui
         commands::assets::export_asset,
         commands::assets::read_file_as_data_uri,
         commands::assets::save_completed_task,
+        // ─── Format and local conversion commands (ADR-0025) ─
+        commands::conversions::get_format_catalog,
+        commands::conversions::convert_asset_local,
+        commands::conversions::list_asset_conversions,
+        commands::conversions::verify_asset_files,
         // ─── Task commands (Phase 3 — registered early) ─
         commands::api::create_text_to_3d,
         commands::api::create_image_to_3d,

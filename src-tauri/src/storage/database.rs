@@ -19,6 +19,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../migrations/003_paged_asset_ordering_index.sql"),
     ),
     (4, include_str!("../../migrations/004_legal_metadata.sql")),
+    (
+        5,
+        include_str!("../../migrations/005_asset_conversions.sql"),
+    ),
 ];
 
 /// Highest applied migration version; a missing `schema_version` table counts
@@ -234,7 +238,9 @@ fn cap_response_body(body: &str, limit: usize) -> String {
 /// tasks must update storage exactly like polled ones).
 #[derive(Clone)]
 pub struct Database {
-    conn: Arc<Mutex<Connection>>,
+    /// `pub(super)` so sibling storage modules (`conversions.rs`) can add
+    /// their own `impl Database` blocks; nothing outside `storage` sees it.
+    pub(super) conn: Arc<Mutex<Connection>>,
 }
 
 impl Database {
@@ -2442,14 +2448,31 @@ mod tests {
     // ─── Migration 003: paged ordering index (P-01) ───────────────
 
     #[test]
-    fn migration_four_is_registered_and_applied() {
+    fn latest_migration_is_registered_and_applied() {
         let db = Database::open_in_memory().unwrap();
         let conn = db.conn.lock().unwrap();
-        assert_eq!(latest_schema_version(), 4);
+        assert_eq!(latest_schema_version(), 5);
         let version: i64 = conn
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 4, "the latest migration must be recorded");
+        assert_eq!(version, 5, "the latest migration must be recorded");
+
+        // 005: the conversion ledger and its exclusion index must exist, and
+        // the index must be the PARTIAL unique one (a plain unique index would
+        // forbid ever converting the same asset to the same format twice).
+        let ledger_index: (i64, i64) = conn
+            .query_row(
+                "SELECT \"unique\", partial FROM pragma_index_list('asset_conversions')
+                 WHERE name = 'idx_asset_conversions_running'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            ledger_index,
+            (1, 1),
+            "005 must add the partial unique index"
+        );
 
         // A bumped version row is not enough: 004's columns must actually exist.
         let rights_column: i64 = conn

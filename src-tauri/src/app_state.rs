@@ -58,6 +58,36 @@ pub enum AppStateError {
     ClientLock,
 }
 
+/// Startup recovery for the local conversion ledger (ADR-0025).
+///
+/// A conversion row still `running` when the app starts belongs to a process
+/// that did not survive. Each is marked `interrupted` and the temporary file
+/// its engine may have left in that asset's directory is swept. The committed
+/// output is never touched here: it is only ever created by an atomic,
+/// already-verified commit, so there is no half-written output to clean.
+///
+/// Best effort by design — a recovery problem is logged and never blocks
+/// startup, because the ledger is not required to open the library.
+fn recover_interrupted_conversions(database: &Database, data_dir: &std::path::Path) {
+    match database.interrupt_running_conversions() {
+        Ok(asset_ids) => {
+            for asset_id in asset_ids {
+                // The id becomes a path component; only a well-formed id may.
+                if uuid::Uuid::parse_str(&asset_id).is_err() {
+                    continue;
+                }
+                let swept = crate::convert::sweep_stale_temporaries(
+                    &data_dir.join("assets").join(&asset_id),
+                );
+                log::warn!(
+                    "Recovered an interrupted local conversion ({swept} temporary file(s) removed)."
+                );
+            }
+        }
+        Err(error) => log::warn!("Conversion ledger recovery skipped: {error}"),
+    }
+}
+
 impl AppState {
     /// Create a new AppState with the given data directory, loading the
     /// initial API key from the real OS keychain.
@@ -81,6 +111,7 @@ impl AppState {
         let db_path = data_dir.join("meshyforge.db");
         backup_before_pending_migration(&db_path, &data_dir);
         let database = Database::open(&db_path)?;
+        recover_interrupted_conversions(&database, &data_dir);
 
         // If a key exists, construct a MeshyClient boxed as a TaskProvider.
         let provider = keychain
@@ -138,6 +169,84 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ADR-0025 CNV-07: a conversion that was `running` when the previous
+    /// process died is marked `interrupted` on the next start, its temporary
+    /// file is swept, and the asset's real files are left alone.
+    #[test]
+    fn startup_recovers_an_interrupted_conversion() {
+        use crate::meshy::models::AssetRecord;
+        use crate::storage::conversions::{NewConversion, STATUS_INTERRUPTED};
+
+        const ASSET_ID: &str = "01a039b2-b12c-7b56-b955-7fe20515aed0";
+        let dir = tempfile::tempdir().unwrap().keep();
+        let keychain = || Arc::new(crate::security::InMemoryKeychain::new()) as Arc<dyn Keychain>;
+
+        let model;
+        let temporary;
+        {
+            let state = AppState::new_with_keychain(dir.clone(), keychain()).unwrap();
+            let asset_dir = state.asset_dir(ASSET_ID);
+            std::fs::create_dir_all(&asset_dir).unwrap();
+            model = asset_dir.join("model.glb");
+            temporary = asset_dir.join(format!(
+                "converted_model.stl{}",
+                crate::convert::TEMP_SUFFIX
+            ));
+            std::fs::write(&model, b"model").unwrap();
+            std::fs::write(&temporary, b"half-written").unwrap();
+            state
+                .database
+                .insert_asset(&AssetRecord {
+                    rights: Default::default(),
+                    id: ASSET_ID.to_string(),
+                    meshy_type: "text-to-3d".to_string(),
+                    parent_task_id: None,
+                    prompt: None,
+                    image_url: None,
+                    ai_model: None,
+                    status: "SUCCEEDED".to_string(),
+                    progress: 100,
+                    consumed_credits: 0,
+                    thumbnail_path: None,
+                    file_paths_json: "{}".to_string(),
+                    texture_paths_json: "[]".to_string(),
+                    notes: String::new(),
+                    tags_json: "[]".to_string(),
+                    created_at: 1,
+                    started_at: 1,
+                    finished_at: 1,
+                    downloaded_at: 1,
+                    error_message: None,
+                    has_textures: false,
+                    has_rig: false,
+                    has_animation: false,
+                    favorite: false,
+                    last_viewed_at: 0,
+                })
+                .unwrap();
+            state
+                .database
+                .begin_conversion(&NewConversion {
+                    id: "crashed",
+                    asset_id: ASSET_ID,
+                    source_key: "glb",
+                    source_format: "glb",
+                    target_format: "stl",
+                    output_key: "localConversion.stl",
+                })
+                .unwrap();
+            // The process "dies" here: the row is left `running`.
+        }
+
+        let restarted = AppState::new_with_keychain(dir, keychain()).unwrap();
+        let ledger = restarted.database.list_conversions(ASSET_ID).unwrap();
+        assert_eq!(ledger.len(), 1);
+        assert_eq!(ledger[0].status, STATUS_INTERRUPTED);
+        assert_eq!(ledger[0].error_code.as_deref(), Some("CONVERT_INTERRUPTED"));
+        assert!(!temporary.exists(), "the temporary file must be swept");
+        assert_eq!(std::fs::read(&model).unwrap(), b"model");
+    }
     use crate::security::InMemoryKeychain;
 
     fn temp_data_dir() -> PathBuf {

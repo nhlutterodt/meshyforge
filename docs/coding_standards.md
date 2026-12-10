@@ -1258,6 +1258,9 @@ Every error has a stable code. The frontend uses these codes to display specific
 | `DATABASE_ERROR` | Rust: rusqlite error | "Database error. Try restarting the app." | None |
 | `FILESYSTEM_ERROR` | Rust: io::Error | "File system error: {message}" | None |
 | `INVALID_INPUT` | Rust: validation | "Invalid input: {message}" | None (user fixes form) |
+| `CORRUPT_FILE` | Rust: download content check (ADR-0025) | "A downloaded file was incomplete or not the expected format. Try downloading again." | None (user retries the download; the previous file is kept) |
+| `CONVERSION_FAILED` | Rust: local conversion engine (ADR-0025) | "{engine message}" — e.g. the file is damaged or uses an unsupported feature | None (source and library are unchanged; user may use the provider Convert instead) |
+| `CONVERSION_IN_PROGRESS` | Rust: conversion ledger (ADR-0025) | "This asset is already being converted to that format." | None (user waits) |
 | `UNKNOWN` | Any unhandled error | "An unexpected error occurred." | None |
 
 ### 10.3 Frontend Error Handling Pattern

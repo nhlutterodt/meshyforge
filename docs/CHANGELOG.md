@@ -15,12 +15,15 @@ ADR-0013.
 
 ## [Unreleased]
 
-Planned as **1.1.0** under ADR-0013. MINOR triggers: migration
-`002_persistence_integrity.sql`, new capabilities (below), and a new allowed
+Planned as **1.1.0** under ADR-0013. MINOR triggers: migrations
+`002_persistence_integrity.sql` and `005_asset_conversions.sql`, new capabilities (below), and a new allowed
 image origin (see Security).
 
 ### Added
 
+- **Convert between 3D formats on your own machine** (ADR-0025): a model that was not generated as GLB, OBJ or STL can now be converted from one of those formats to another locally — free, offline, and without a Meshy credit. The Export dialog offers "Convert Locally & Export" beside the existing paid "Generate & Export". Local conversion carries **geometry only**: materials, textures, rigs and animations are not carried over, and the dialog says so before and lists what was dropped after. Coordinates are carried through unchanged (no axis or unit conversion). The original file is never modified; the converted file is written to a temporary file, re-read and verified, and only then saved. FBX, USDZ and 3MF still use the Meshy Convert task
+- **Conversion ledger and crash recovery** (ADR-0025): migration `005_asset_conversions.sql` records every local conversion attempt with its outcome and the SHA-256 of its input and output. Only one conversion of an asset to a given format can run at a time. A conversion interrupted by a crash is marked `interrupted` on the next start and its temporary file is removed. A converted file that no longer matches its recorded digest is detected and rebuilt — conversion is deterministic, so it is rebuilt to the same bytes. New commands: `get_format_catalog`, `convert_asset_local`, `list_asset_conversions`, `verify_asset_files`
+- **Format registry** (ADR-0025): `src-tauri/src/formats.rs` is now the single definition of every image and 3D format the app handles — key, extensions, MIME type, conversion capability and a content check. `verify_asset_files` reports whether each file an asset owns is intact, missing, or not the format it claims to be
 - **Automatic backup before upgrades** (ADR-0008): when an update needs to change the database structure, MeshyForge now first saves a copy of the existing library database to the recovery backups folder. If the upgrade ever goes wrong, that copy appears on the recovery screen and can be restored. If the backup cannot be written (for example, the disk is full), the app still starts, and a warning is logged
 - **Database recovery** (ADR-0008, ADR-0009): migration `002_persistence_integrity.sql` adds nullable task-log foreign keys and `assets.updated_at`, and makes migrations run sequentially. A `RecoveryManager` provides integrity checks, rotating online backups, coordinated database/WAL/SHM quarantine, and staged, integrity-verified restore. It refuses to create an empty database when no valid backup exists. Startup runs `PRAGMA integrity_check` before any normal app state is built. A failed check opens a database-free recovery screen, and a user-confirmed restore runs in a dedicated `--recovery-mode` restart of the same executable. New commands: `recovery_status` and `request_recovery_restore`
 - **Animation playback in the 3D preview** (ADR-0010): rigged and animated models now play their clips, with play/pause, clip selection, and loop mode. Previously the clips were loaded and then discarded
@@ -67,6 +70,7 @@ image origin (see Security).
 
 ### Security
 
+- **Downloads are checked before they are kept** (ADR-0025): every downloaded model, thumbnail and texture is streamed to a `.part` file and compared with its expected format before it replaces anything. A truncated GLB, an empty file, or an error page served with a success status is now rejected with `CORRUPT_FILE` instead of being stored as the asset, and a failed re-download no longer overwrites a good file
 - **Widened:** `https://cdn.meshy.ai` is added to the CSP `img-src` directive, only as a fallback for animation-library preview images when the local cache misses (ADR-0011). It uses a separate `PREVIEW_HOSTS` allowlist (`allowed_preview_hosts`), and tests assert that it never widens the model/texture `DOWNLOAD_HOSTS` allowlist from ADR-0002
 - **Narrowed:** recovery requests take only opaque backup IDs that must resolve inside the recovery root, so arbitrary paths are rejected. Request and result files are written atomically, and result metadata is sanitized
 - **Recovery hardening** (TASK-0025; see the audit in `docs/audits/security-review-task-0025-recovery-2026-10-11.md`):

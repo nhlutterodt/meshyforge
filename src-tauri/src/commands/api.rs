@@ -10,10 +10,12 @@ use crate::commands::validation::{
     validate_creation_body, validate_download_url, validate_preview_url, validate_task_id,
     validate_task_reference,
 };
+use crate::formats::{self, AssetFormat, Verdict};
 use crate::provider::error::ProviderError;
 use crate::provider::types::{
     AnimationLibraryEntry, TaskArtifact, TaskSnapshot, TaskSnapshotStatus, TaskType,
 };
+use crate::provider::TaskProvider;
 use std::sync::Arc;
 use tauri::Emitter;
 
@@ -190,6 +192,66 @@ pub(crate) async fn delete_task_inner(
     Ok(())
 }
 
+/// What a downloaded file is expected to contain (ADR-0025).
+#[derive(Clone, Copy)]
+enum ExpectedContent {
+    /// A model/motion artifact with a registry format.
+    Artifact(AssetFormat),
+    /// A thumbnail or texture: stored under a fixed `.png` name whatever the
+    /// provider served, so only a contradiction is a failure.
+    AuxiliaryImage,
+}
+
+const CORRUPT_DOWNLOAD_MESSAGE: &str =
+    "A downloaded file was incomplete or not the expected format. Try downloading again.";
+
+/// Download one file so that a bad transfer can never replace a good file.
+///
+/// The body is streamed to `<dest>.part`, checked against the format registry,
+/// and only then renamed over `dest`. A truncated GLB, an empty body or an
+/// error page saved with a success status is removed and reported as
+/// `CORRUPT_FILE` — and a previously downloaded, intact `dest` is left exactly
+/// as it was. The message never names the signed URL (IPC-06).
+async fn download_verified(
+    provider: &dyn TaskProvider,
+    url: &str,
+    dest: &std::path::Path,
+    expected: ExpectedContent,
+) -> Result<(), String> {
+    let filesystem_error =
+        || error_json("FILESYSTEM_ERROR", "A downloaded file could not be saved.");
+    let file_name = dest
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(filesystem_error)?;
+    let partial = dest.with_file_name(format!("{file_name}.part"));
+
+    if let Err(error) = provider.download_file(url, &partial).await {
+        let _ = std::fs::remove_file(&partial);
+        return Err(error_json_from_provider_error(&error));
+    }
+
+    let verdict = formats::read_head(&partial).map(|(head, file_len)| match expected {
+        ExpectedContent::Artifact(format) => format.verify_bytes(&head, file_len),
+        ExpectedContent::AuxiliaryImage => formats::verify_auxiliary_image(&head, file_len),
+    });
+    match verdict {
+        Ok(Verdict::Mismatch(reason)) => {
+            let _ = std::fs::remove_file(&partial);
+            log::warn!("Rejected a downloaded file ({file_name}): {reason}");
+            Err(error_json("CORRUPT_FILE", CORRUPT_DOWNLOAD_MESSAGE))
+        }
+        Ok(_) => std::fs::rename(&partial, dest).map_err(|_| {
+            let _ = std::fs::remove_file(&partial);
+            filesystem_error()
+        }),
+        Err(_) => {
+            let _ = std::fs::remove_file(&partial);
+            Err(filesystem_error())
+        }
+    }
+}
+
 /// Download model files, thumbnail, and textures for a completed task.
 ///
 /// ADR-0015 step 3: takes the typed role-tagged artifacts (TPC-03) instead of
@@ -216,7 +278,8 @@ pub(crate) async fn download_asset_inner(
     // the closed TPC-04 mapping. Computing the mapping here also pre-computes
     // the storage key and filename used below — an unmappable artifact fails
     // the whole download instead of being dropped (TASK-0031).
-    let mut planned: Vec<(String, String, String)> = Vec::with_capacity(artifacts.len());
+    let mut planned: Vec<(String, String, String, AssetFormat)> =
+        Vec::with_capacity(artifacts.len());
     let mut seen_keys = std::collections::BTreeSet::new();
     for artifact in artifacts {
         validate_download_url(&artifact.url, allowed_hosts)
@@ -232,7 +295,11 @@ pub(crate) async fn download_asset_inner(
                 "Two artifacts map to the same storage key.",
             ));
         }
-        planned.push((key, filename, artifact.url.clone()));
+        // Every format the closed mapping accepts has a registry entry (pinned
+        // by `formats::tests::covers_every_format_the_artifact_mapping_accepts`).
+        let format = AssetFormat::from_key(&artifact.format)
+            .ok_or_else(|| error_json("INVALID_INPUT", "Unsupported artifact format."))?;
+        planned.push((key, filename, artifact.url.clone(), format));
     }
     if let Some(url) = thumbnail_url {
         validate_download_url(url, allowed_hosts)
@@ -246,12 +313,15 @@ pub(crate) async fn download_asset_inner(
     let mut file_paths: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
 
     // Download every artifact (no format map, no skips).
-    for (key, filename, url) in &planned {
+    for (key, filename, url, format) in &planned {
         let dest = asset_dir.join(filename);
-        provider
-            .download_file(url, &dest)
-            .await
-            .map_err(|e| error_json_from_provider_error(&e))?;
+        download_verified(
+            provider.as_ref(),
+            url,
+            &dest,
+            ExpectedContent::Artifact(*format),
+        )
+        .await?;
         file_paths.insert(
             key.clone(),
             serde_json::Value::String(dest.to_string_lossy().into_owned()),
@@ -261,10 +331,13 @@ pub(crate) async fn download_asset_inner(
     // Download thumbnail
     let thumbnail_path = if let Some(url) = thumbnail_url {
         let dest = asset_dir.join("thumbnail.png");
-        provider
-            .download_file(url, &dest)
-            .await
-            .map_err(|e| error_json_from_provider_error(&e))?;
+        download_verified(
+            provider.as_ref(),
+            url,
+            &dest,
+            ExpectedContent::AuxiliaryImage,
+        )
+        .await?;
         Some(dest.to_string_lossy().into_owned())
     } else {
         None
@@ -292,10 +365,13 @@ pub(crate) async fn download_asset_inner(
                                 error_json("INVALID_INPUT", "Unsupported texture map type.")
                             })?;
                             let dest = tex_dir.join(&filename);
-                            provider
-                                .download_file(url, &dest)
-                                .await
-                                .map_err(|e| error_json_from_provider_error(&e))?;
+                            download_verified(
+                                provider.as_ref(),
+                                url,
+                                &dest,
+                                ExpectedContent::AuxiliaryImage,
+                            )
+                            .await?;
                             tex_paths.insert(
                                 key.clone(),
                                 serde_json::Value::String(dest.to_string_lossy().into_owned()),
@@ -310,6 +386,22 @@ pub(crate) async fn download_asset_inner(
     } else {
         None
     };
+
+    // `mark_downloaded` replaces the whole map. Local conversions (ADR-0025) are
+    // not provider artifacts, so a re-download must carry them over or their
+    // files would be orphaned on disk with no row pointing at them.
+    if let Ok(Some(previous)) = state.database.get_asset_file_paths(task_id) {
+        if let Ok(serde_json::Value::Object(previous)) = serde_json::from_str(&previous) {
+            for (key, value) in previous {
+                let is_local_conversion = key
+                    .strip_prefix(crate::commands::conversions::LOCAL_CONVERSION_ROLE)
+                    .is_some_and(|rest| rest.starts_with('.'));
+                if is_local_conversion && !file_paths.contains_key(&key) {
+                    file_paths.insert(key, value);
+                }
+            }
+        }
+    }
 
     let file_paths_value = serde_json::Value::Object(file_paths);
     state
@@ -2060,9 +2152,7 @@ mod tests {
         ] {
             Mock::given(method("GET"))
                 .and(path(mock_path))
-                .respond_with(
-                    ResponseTemplate::new(200).set_body_bytes(format!("bytes{mock_path}")),
-                )
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(fixture_body(mock_path)))
                 .mount(&server)
                 .await;
         }
@@ -2158,6 +2248,207 @@ mod tests {
             assets[0].file_paths["presetClip-walking.glb"],
             file_paths["presetClip-walking.glb"].as_str().unwrap()
         );
+    }
+
+    /// A body whose CONTENT is valid for the format its path declares, so the
+    /// download guard (ADR-0025) accepts it. Fixtures used to be arbitrary
+    /// text, which the guard now correctly rejects for signature formats.
+    fn fixture_body(mock_path: &str) -> Vec<u8> {
+        if mock_path.ends_with(".glb") {
+            let mut bytes = b"glTF".to_vec();
+            bytes.extend_from_slice(&2u32.to_le_bytes());
+            bytes.extend_from_slice(&32u32.to_le_bytes());
+            bytes.resize(32, 0);
+            bytes
+        } else if mock_path.ends_with(".usdz") {
+            b"PK\x03\x04usdz-archive".to_vec()
+        } else if mock_path.ends_with(".fbx") {
+            b"Kaydara FBX Binary  \x00\x1a\x00body".to_vec()
+        } else if mock_path.ends_with(".png") {
+            b"\x89PNG\r\n\x1a\nimage".to_vec()
+        } else {
+            format!("bytes{mock_path}").into_bytes()
+        }
+    }
+
+    async fn mount(server: &MockServer, mock_path: &str, body: Vec<u8>) {
+        Mock::given(method("GET"))
+            .and(path(mock_path))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(body))
+            .mount(server)
+            .await;
+    }
+
+    fn asset_dir_entries(state: &AppState) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(state.asset_dir(TASK_ID))
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        names
+    }
+
+    /// ADR-0025 corruption guard: a truncated GLB, an empty body and an error
+    /// page served with a 200 are each rejected as CORRUPT_FILE, nothing is
+    /// left on disk, and the library row is not marked downloaded.
+    #[tokio::test]
+    async fn download_asset_inner_rejects_corrupt_artifact_content() {
+        use crate::provider::types::ArtifactRole;
+        let mut truncated = fixture_body("/model.glb");
+        truncated.truncate(20);
+        for (label, body) in [
+            ("truncated", truncated),
+            ("empty", Vec::new()),
+            (
+                "error page",
+                b"<html><body>Link expired</body></html>".to_vec(),
+            ),
+        ] {
+            let server = MockServer::start().await;
+            mount(&server, "/model.glb", body).await;
+            let (state, _provider) = make_download_test_state(server.uri());
+            insert_asset_row(&state);
+
+            let artifacts = vec![artifact(
+                ArtifactRole::Primary,
+                "glb",
+                None,
+                "https://assets.meshy.ai/model.glb",
+            )];
+            let error = download_asset_inner(&state, TASK_ID, &artifacts, None, None)
+                .await
+                .expect_err(label);
+            let parsed: serde_json::Value = serde_json::from_str(&error).unwrap();
+            assert_eq!(parsed["code"], "CORRUPT_FILE", "{label}");
+            assert!(
+                !error.contains("assets.meshy.ai"),
+                "the envelope must not name the URL: {error}"
+            );
+            assert!(asset_dir_entries(&state).is_empty(), "{label}");
+            let assets = state.database.get_all_assets().unwrap();
+            assert_eq!(assets[0].downloaded_at, 0, "{label}");
+        }
+    }
+
+    /// A bad re-download must never replace a good file: the body lands in a
+    /// `.part` file and only a verified one is renamed over the destination.
+    #[tokio::test]
+    async fn download_asset_inner_keeps_the_previous_file_when_a_redownload_is_corrupt() {
+        use crate::provider::types::ArtifactRole;
+        let server = MockServer::start().await;
+        mount(
+            &server,
+            "/model.glb",
+            b"<Error>AccessDenied</Error>".to_vec(),
+        )
+        .await;
+        let (state, _provider) = make_download_test_state(server.uri());
+        insert_asset_row(&state);
+
+        let good = fixture_body("/model.glb");
+        std::fs::create_dir_all(state.asset_dir(TASK_ID)).unwrap();
+        let existing = state.asset_dir(TASK_ID).join("model.glb");
+        std::fs::write(&existing, &good).unwrap();
+
+        let artifacts = vec![artifact(
+            ArtifactRole::Primary,
+            "glb",
+            None,
+            "https://assets.meshy.ai/model.glb",
+        )];
+        let error = download_asset_inner(&state, TASK_ID, &artifacts, None, None)
+            .await
+            .unwrap_err();
+        assert!(error.contains("CORRUPT_FILE"));
+        assert_eq!(std::fs::read(&existing).unwrap(), good);
+        assert_eq!(asset_dir_entries(&state), ["model.glb"]);
+    }
+
+    /// Thumbnails and textures are stored under a fixed `.png` name whatever
+    /// the provider served: another image type is accepted, an error document
+    /// is not.
+    #[tokio::test]
+    async fn download_asset_inner_checks_auxiliary_images_for_contradictions_only() {
+        let server = MockServer::start().await;
+        mount(&server, "/thumb-jpeg.png", b"\xff\xd8\xffjpeg".to_vec()).await;
+        mount(
+            &server,
+            "/thumb-error.png",
+            b"{\"message\":\"expired\"}".to_vec(),
+        )
+        .await;
+        let (state, _provider) = make_download_test_state(server.uri());
+        insert_asset_row(&state);
+
+        let ok = download_asset_inner(
+            &state,
+            TASK_ID,
+            &[],
+            Some("https://assets.meshy.ai/thumb-jpeg.png"),
+            None,
+        )
+        .await;
+        assert!(ok.is_ok(), "{ok:?}");
+        assert_eq!(asset_dir_entries(&state), ["thumbnail.png"]);
+
+        let rejected = download_asset_inner(
+            &state,
+            TASK_ID,
+            &[],
+            Some("https://assets.meshy.ai/thumb-error.png"),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(rejected.contains("CORRUPT_FILE"));
+        // The earlier good thumbnail survives the rejected replacement.
+        assert_eq!(asset_dir_entries(&state), ["thumbnail.png"]);
+    }
+
+    /// A re-download replaces `file_paths` wholesale, so local conversions
+    /// (which no provider artifact describes) must be carried over.
+    #[tokio::test]
+    async fn download_asset_inner_preserves_local_conversion_entries() {
+        use crate::provider::types::ArtifactRole;
+        let server = MockServer::start().await;
+        mount(&server, "/model.glb", fixture_body("/model.glb")).await;
+        let (state, _provider) = make_download_test_state(server.uri());
+        insert_asset_row(&state);
+        state
+            .database
+            .mark_downloaded(
+                TASK_ID,
+                &serde_json::json!({
+                    "glb": "/old/model.glb",
+                    "fbx": "/old/model.fbx",
+                    "localConversion.stl": "/assets/converted_model.stl",
+                }),
+                None,
+                None,
+            )
+            .unwrap();
+
+        let artifacts = vec![artifact(
+            ArtifactRole::Primary,
+            "glb",
+            None,
+            "https://assets.meshy.ai/model.glb",
+        )];
+        let response = download_asset_inner(&state, TASK_ID, &artifacts, None, None)
+            .await
+            .unwrap();
+        let file_paths = response["file_paths"].as_object().unwrap();
+        assert_eq!(
+            file_paths["localConversion.stl"],
+            "/assets/converted_model.stl"
+        );
+        assert!(file_paths["glb"].as_str().unwrap().ends_with("model.glb"));
+        // Provider keys absent from the new download are still replaced away.
+        assert!(!file_paths.contains_key("fbx"));
     }
 
     #[tokio::test]

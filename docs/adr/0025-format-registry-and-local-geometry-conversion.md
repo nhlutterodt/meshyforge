@@ -93,7 +93,7 @@ before any local geometry feature is built.
      transaction; on failure the output file is removed again.
    - **CNV-07 Recoverable.** At startup, rows still `running` are marked
      `interrupted` and their temporary files swept. An existing output is reused
-     only while it still matches its recorded digest; otherwise it is rebuilt.
+     only while it and its source both still match their recorded digests; otherwise it is rebuilt.
 
    Outputs are stored under a distinct `localConversion.<format>` storage key —
    never the bare primary key — so a geometry-only local file cannot be mistaken

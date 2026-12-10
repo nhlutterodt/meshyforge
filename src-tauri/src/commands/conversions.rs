@@ -261,6 +261,12 @@ fn try_reuse(database: &Database, plan: &ConversionPlan) -> Option<LocalConversi
     if record.source_key != plan.source_key {
         return None;
     }
+    // The source must still be the bytes that produced this output: a
+    // replaced or re-downloaded source keeps its key but not its geometry.
+    let recorded_input = record.input_sha256.as_deref()?;
+    if sha256_file(&plan.source_path).ok()?.as_str() != recorded_input {
+        return None;
+    }
     let recorded = record.output_sha256.as_deref()?;
     if sha256_file(&registered_path).ok()?.as_str() != recorded {
         return None;
@@ -340,7 +346,9 @@ fn convert_exclusive(
         });
     };
 
-    convert::sweep_stale_temporaries(plan.destination.parent().unwrap_or(Path::new(".")));
+    // No directory-wide sweep here: another target's conversion of this asset
+    // may be mid-write. The engine clears this target's own temporary file,
+    // and startup recovery removes whatever a crash left behind.
     let report = convert::convert_file(
         &plan.source_path,
         source,
@@ -785,6 +793,61 @@ mod tests {
             first.output_sha256
         );
         assert_eq!(state.database.list_conversions(ASSET_ID).unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_changed_source_is_reconverted_rather_than_reused() {
+        let (state, source) = state_with_glb(&triangle_glb());
+        let first = convert_asset_local_inner(&state, ASSET_ID, "glb", "obj")
+            .await
+            .unwrap();
+
+        // Replace the source with a different, still valid, model (as a
+        // re-download does): the first vertex moves from x = 0 to x = 0.25.
+        let mut changed = triangle_glb();
+        let x = changed.len() - 44;
+        changed[x..x + 4].copy_from_slice(&0.25f32.to_le_bytes());
+        std::fs::write(&source, &changed).unwrap();
+
+        let second = convert_asset_local_inner(&state, ASSET_ID, "glb", "obj")
+            .await
+            .unwrap();
+        assert!(!second.reused);
+        assert_ne!(second.conversion_id, first.conversion_id);
+        assert_ne!(second.output_sha256, first.output_sha256);
+        assert_eq!(
+            sha256_file(Path::new(&second.path)).unwrap(),
+            second.output_sha256
+        );
+
+        let ledger = state.database.list_conversions(ASSET_ID).unwrap();
+        assert_eq!(ledger.len(), 2);
+        let source_digest = sha256_file(&source).unwrap();
+        assert!(ledger.iter().any(|row| row.id == second.conversion_id
+            && row.input_sha256.as_deref() == Some(source_digest.as_str())));
+
+        // The new source is now the recorded one, so it is reused again.
+        let third = convert_asset_local_inner(&state, ASSET_ID, "glb", "obj")
+            .await
+            .unwrap();
+        assert!(third.reused);
+        assert_eq!(third.conversion_id, second.conversion_id);
+    }
+
+    #[tokio::test]
+    async fn a_conversion_leaves_another_targets_temporary_file_alone() {
+        let (state, _) = state_with_glb(&triangle_glb());
+        // The temporary file of an STL conversion that is still in flight.
+        let other = state
+            .asset_dir(ASSET_ID)
+            .join(format!("converted_model.stl{}", convert::TEMP_SUFFIX));
+        std::fs::write(&other, b"in flight").unwrap();
+
+        convert_asset_local_inner(&state, ASSET_ID, "glb", "obj")
+            .await
+            .unwrap();
+
+        assert_eq!(std::fs::read(&other).unwrap(), b"in flight");
     }
 
     #[tokio::test]

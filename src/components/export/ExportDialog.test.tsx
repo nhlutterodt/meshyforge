@@ -6,7 +6,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type AssetRow, UNRECORDED_RIGHTS } from '@lib/meshy-types';
+import { type AssetRow, type FormatInfo, UNRECORDED_RIGHTS } from '@lib/meshy-types';
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   convertMutate: vi.fn(),
   useExportAsset: vi.fn(),
   exportMutateAsync: vi.fn(),
+  useFormatCatalog: vi.fn(),
+  useConvertAssetLocal: vi.fn(),
+  convertLocalMutateAsync: vi.fn(),
+  handleMutationError: vi.fn(),
 }));
 
 vi.mock('@lib/tauri', () => ({
@@ -41,6 +45,41 @@ vi.mock('@hooks/useMeshyApi', () => ({
 vi.mock('@hooks/useExportAsset', () => ({
   useExportAsset: mocks.useExportAsset,
 }));
+
+vi.mock('@hooks/useFormatCatalog', () => ({
+  useFormatCatalog: mocks.useFormatCatalog,
+}));
+
+vi.mock('@hooks/useConvertAssetLocal', () => ({
+  useConvertAssetLocal: mocks.useConvertAssetLocal,
+}));
+
+vi.mock('@lib/errors', () => ({
+  handleMutationError: mocks.handleMutationError,
+}));
+
+/** The registry rows the dialog reads, in the backend's (stable) order. */
+function catalogEntry(key: string, local: boolean): FormatInfo {
+  return {
+    key,
+    label: key.toUpperCase(),
+    kind: 'model',
+    extensions: [key],
+    mime: 'application/octet-stream',
+    localConvertSource: local,
+    localConvertTarget: local,
+    remoteConvertTarget: true,
+  };
+}
+
+const CATALOG: FormatInfo[] = [
+  catalogEntry('glb', true),
+  catalogEntry('fbx', false),
+  catalogEntry('obj', true),
+  catalogEntry('usdz', false),
+  catalogEntry('stl', true),
+  catalogEntry('3mf', false),
+];
 
 import { toast } from 'sonner';
 import { ExportDialog } from './ExportDialog';
@@ -77,7 +116,17 @@ beforeEach(() => {
     mutateAsync: mocks.exportMutateAsync,
     isPending: false,
   });
+  mocks.useFormatCatalog.mockReturnValue({ data: CATALOG });
+  mocks.useConvertAssetLocal.mockReturnValue({
+    mutateAsync: mocks.convertLocalMutateAsync,
+    isPending: false,
+  });
 });
+
+async function selectFormat(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByLabelText('Format'));
+  await user.click(await screen.findByRole('option', { name: label }));
+}
 
 afterEach(() => {
   cleanup();
@@ -256,5 +305,198 @@ describe('ExportDialog', () => {
         assetId: 'task-abc',
       });
     });
+  });
+  // ─── ADR-0025: local, geometry-only conversion ─────────────────
+
+  it('keeps a locally convertible format selectable and a remote-only one disabled', async () => {
+    const user = userEvent.setup();
+    render(<ExportDialog isOpen={true} onClose={vi.fn()} asset={makeAsset()} />);
+
+    await user.click(screen.getByLabelText('Format'));
+
+    const stl = await screen.findByRole('option', { name: 'STL' });
+    expect(stl).not.toHaveAttribute('aria-disabled', 'true');
+    expect(stl).toHaveAttribute('title', 'Not generated — can be converted on this device');
+    // FBX cannot be written locally: FR-EXP-03-F3 still applies to it.
+    const fbx = await screen.findByRole('option', { name: 'FBX' });
+    expect(fbx).toHaveAttribute('aria-disabled', 'true');
+    expect(fbx).toHaveAttribute('title', 'Not generated for this asset');
+  });
+
+  it('converts locally from the primary file, then exports the converted file', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mocks.save.mockResolvedValue('/home/user/model.obj');
+    mocks.exportMutateAsync.mockResolvedValue(null);
+    mocks.convertLocalMutateAsync.mockResolvedValue({
+      conversionId: 'c-1',
+      outputKey: 'localConversion.obj',
+      path: '/data/assets/task-abc/converted_model.obj',
+      sourceFormat: 'stl',
+      targetFormat: 'obj',
+      vertices: 3,
+      triangles: 1,
+      outputBytes: 120,
+      outputSha256: 'abc',
+      dropped: ['materials', 'textures'],
+      reused: false,
+    });
+
+    render(
+      <ExportDialog
+        isOpen={true}
+        onClose={onClose}
+        asset={makeAsset({ filePaths: { stl: '/data/assets/task-abc/model.stl' } })}
+      />,
+    );
+    await selectFormat(user, 'OBJ');
+
+    // Both routes are offered: the paid full conversion and the free local one.
+    expect(screen.getByRole('button', { name: /generate & export/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /convert locally & export/i }));
+
+    await waitFor(() => {
+      expect(mocks.convertLocalMutateAsync).toHaveBeenCalledWith({
+        assetId: 'task-abc',
+        sourceKey: 'stl',
+        targetFormat: 'obj',
+      });
+      expect(mocks.exportMutateAsync).toHaveBeenCalledWith({
+        path: '/data/assets/task-abc/converted_model.obj',
+        destinationPath: '/home/user/model.obj',
+        assetId: 'task-abc',
+      });
+    });
+    expect(toast.info).toHaveBeenCalledWith(
+      'Converted geometry only. Not carried over: materials, textures.',
+    );
+    expect(mocks.convertMutate).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('prefers GLB as the local source when several primary files exist', async () => {
+    const user = userEvent.setup();
+    mocks.save.mockResolvedValue('/home/user/model.stl');
+    mocks.exportMutateAsync.mockResolvedValue(null);
+    mocks.convertLocalMutateAsync.mockResolvedValue({
+      path: '/data/assets/task-abc/converted_model.stl',
+      outputKey: 'localConversion.stl',
+      dropped: [],
+    });
+
+    render(
+      <ExportDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        asset={makeAsset({
+          filePaths: {
+            obj: '/data/assets/task-abc/model.obj',
+            glb: '/data/assets/task-abc/model.glb',
+          },
+        })}
+      />,
+    );
+    await selectFormat(user, 'STL');
+    await user.click(screen.getByRole('button', { name: /convert locally & export/i }));
+
+    await waitFor(() => {
+      expect(mocks.convertLocalMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceKey: 'glb', targetFormat: 'stl' }),
+      );
+    });
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a remote URL or a role-keyed file as a local conversion source', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExportDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        asset={makeAsset({
+          filePaths: {
+            glb: 'https://assets.meshy.ai/model.glb',
+            'armature.obj': '/data/assets/task-abc/armature.obj',
+          },
+        })}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /convert locally/i })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('Format'));
+    expect(await screen.findByRole('option', { name: 'STL' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('offers nothing local while the catalog is unavailable', async () => {
+    const user = userEvent.setup();
+    mocks.useFormatCatalog.mockReturnValue({ data: undefined });
+    render(<ExportDialog isOpen={true} onClose={vi.fn()} asset={makeAsset()} />);
+
+    await user.click(screen.getByLabelText('Format'));
+    expect(await screen.findByRole('option', { name: 'STL' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('routes a local conversion failure through the error catalog and exports nothing', async () => {
+    const user = userEvent.setup();
+    const failure = { code: 'CONVERSION_FAILED', message: 'The file is damaged.' };
+    mocks.save.mockResolvedValue('/home/user/model.stl');
+    mocks.convertLocalMutateAsync.mockRejectedValue(failure);
+
+    render(<ExportDialog isOpen={true} onClose={vi.fn()} asset={makeAsset()} />);
+    await selectFormat(user, 'STL');
+    await user.click(screen.getByRole('button', { name: /convert locally & export/i }));
+
+    await waitFor(() => {
+      expect(mocks.handleMutationError).toHaveBeenCalledWith(failure, 'Local conversion');
+    });
+    expect(mocks.exportMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('does not convert when the user cancels the save dialog', async () => {
+    const user = userEvent.setup();
+    mocks.save.mockResolvedValue(null);
+
+    render(<ExportDialog isOpen={true} onClose={vi.fn()} asset={makeAsset()} />);
+    await selectFormat(user, 'STL');
+    await user.click(screen.getByRole('button', { name: /convert locally & export/i }));
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    expect(mocks.convertLocalMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('exports an existing local conversion directly and says what it is', async () => {
+    const user = userEvent.setup();
+    mocks.save.mockResolvedValue('/home/user/model.stl');
+    mocks.exportMutateAsync.mockResolvedValue(null);
+
+    render(
+      <ExportDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        asset={makeAsset({
+          filePaths: {
+            glb: '/data/assets/task-abc/model.glb',
+            'localConversion.stl': '/data/assets/task-abc/converted_model.stl',
+          },
+        })}
+      />,
+    );
+    await selectFormat(user, 'STL');
+
+    expect(screen.getByText(/converted on this device \(geometry only\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^export$/i }));
+
+    await waitFor(() => {
+      expect(mocks.exportMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/data/assets/task-abc/converted_model.stl' }),
+      );
+    });
+    expect(mocks.convertLocalMutateAsync).not.toHaveBeenCalled();
   });
 });

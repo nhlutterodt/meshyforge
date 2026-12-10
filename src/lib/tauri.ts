@@ -87,6 +87,11 @@ export type CommandName =
   | 'export_asset'
   | 'read_file_as_data_uri'
   | 'save_completed_task'
+  // ─── Format and local conversion commands (ADR-0025)
+  | 'get_format_catalog'
+  | 'convert_asset_local'
+  | 'list_asset_conversions'
+  | 'verify_asset_files'
   // ─── Task commands (Phase 3)
   | 'create_text_to_3d'
   | 'create_image_to_3d'

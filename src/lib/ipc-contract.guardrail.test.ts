@@ -599,6 +599,10 @@ function emittedEnvelopeCodes(): Map<string, string[]> {
  * a user action (CSD §10.3), or it is a code no UI can act on.
  */
 const EXPECTED_ENVELOPE_CODES = [
+  // ADR-0025 (CSD §10.2 rows added with it).
+  'CONVERSION_FAILED',
+  'CONVERSION_IN_PROGRESS',
+  'CORRUPT_FILE',
   'DATABASE_ERROR',
   'FILESYSTEM_ERROR',
   'INVALID_IMAGE',

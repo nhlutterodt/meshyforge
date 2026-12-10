@@ -1,5 +1,5 @@
 // src/components/export/ExportDialog.tsx
-// Source: FRD FR-EXP-01/03, CSD §5, ADR-0007
+// Source: FRD FR-EXP-01/03, CSD §5, ADR-0007, ADR-0025
 
 import { Button } from '@components/ui/button';
 import {
@@ -17,11 +17,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@components/ui/select';
+import { useConvertAssetLocal } from '@hooks/useConvertAssetLocal';
 import { useExportAsset } from '@hooks/useExportAsset';
+import { useFormatCatalog } from '@hooks/useFormatCatalog';
 import { useCreateConvert } from '@hooks/useMeshyApi';
-import type { AssetRow, ExportFormat } from '@lib/meshy-types';
+import { handleMutationError } from '@lib/errors';
+import {
+  type AssetRow,
+  type ExportFormat,
+  type FormatInfo,
+  LOCAL_CONVERSION_ROLE,
+} from '@lib/meshy-types';
 import { saveFileDialog } from '@lib/tauri';
-import { Download, Sparkles } from 'lucide-react';
+import { Download, HardDrive, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -60,7 +68,18 @@ function isLocalPath(path: string): boolean {
 // animation-derived variants). `presetClip-*` keys are deliberately NOT
 // resolved: picking one of up to ten clips is a product decision, not a
 // regression fix (they were never exportable before this change either).
-const ROLE_FALLBACKS = ['motion', 'armature', 'fpsVariant', 'formatVariant', 'preRemeshed'];
+//
+// `localConversion` (ADR-0025) is LAST on purpose: a geometry-only local
+// conversion is only ever offered when no provider artifact of that format
+// exists, and must never shadow one.
+const ROLE_FALLBACKS = [
+  'motion',
+  'armature',
+  'fpsVariant',
+  'formatVariant',
+  'preRemeshed',
+  LOCAL_CONVERSION_ROLE,
+];
 
 function localPath(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && isLocalPath(value) ? value : null;
@@ -76,11 +95,33 @@ function resolveFormatPath(filePaths: Record<string, string>, format: string): s
   return null;
 }
 
+// ADR-0025: the `file_paths` key the local engine should read to produce
+// `target`, or null when local conversion is not possible. Only PRIMARY
+// artifacts (bare format keys) are candidates — an armature or a single clip is
+// not "the model" — and the catalog's order makes the choice deterministic
+// (GLB first: it is the richest geometry source the provider emits).
+function findLocalSourceKey(
+  filePaths: Record<string, string>,
+  catalog: readonly FormatInfo[],
+  target: string,
+): string | null {
+  if (!catalog.some((info) => info.key === target && info.localConvertTarget)) return null;
+  const source = catalog.find(
+    (info) =>
+      info.localConvertSource && info.key !== target && localPath(filePaths[info.key]) !== null,
+  );
+  return source?.key ?? null;
+}
+
 export function ExportDialog({ isOpen, onClose, asset }: ExportDialogProps) {
   const [format, setFormat] = useState<ExportFormat>('glb');
   const [pendingExport, setPendingExport] = useState<PendingExport | null>(null);
   const exportAsset = useExportAsset();
   const convertMutation = useCreateConvert();
+  const convertLocal = useConvertAssetLocal();
+  // Not loaded (or failed) simply means local conversion is not offered; the
+  // dialog never waits on the catalog.
+  const catalog = useFormatCatalog().data ?? [];
 
   // filePaths crosses IPC as a parsed object (finding F2) — no re-parsing.
   const filePaths = asset.filePaths;
@@ -158,8 +199,39 @@ export function ExportDialog({ isOpen, onClose, asset }: ExportDialogProps) {
     );
   }
 
+  // ADR-0025: free, offline, geometry-only. The file is converted, verified
+  // and registered by the backend; its path is exported directly rather than
+  // waiting for a refreshed `asset` prop.
+  async function handleConvertLocallyAndExport(sourceKey: string) {
+    const destinationPath = await pickDestination(format);
+    if (!destinationPath) return;
+    try {
+      const result = await convertLocal.mutateAsync({
+        assetId: asset.id,
+        sourceKey,
+        targetFormat: format,
+      });
+      if (result.dropped.length > 0) {
+        toast.info(`Converted geometry only. Not carried over: ${result.dropped.join(', ')}.`);
+      }
+      await runExport(result.path, destinationPath, format);
+    } catch (error) {
+      handleMutationError(error, 'Local conversion');
+    }
+  }
+
   const formatIsAvailable = isFormatAvailable(format);
-  const isBusy = exportAsset.isPending || convertMutation.isPending || pendingExport !== null;
+  const isLocalConversion =
+    formatIsAvailable &&
+    resolveFormatPath(filePaths, format) ===
+      localPath(filePaths[`${LOCAL_CONVERSION_ROLE}.${format}`]) &&
+    localPath(filePaths[format]) === null;
+  const localSourceKey = formatIsAvailable ? null : findLocalSourceKey(filePaths, catalog, format);
+  const isBusy =
+    exportAsset.isPending ||
+    convertMutation.isPending ||
+    convertLocal.isPending ||
+    pendingExport !== null;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -175,22 +247,42 @@ export function ExportDialog({ isOpen, onClose, asset }: ExportDialogProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {FORMATS.map((f) => (
-                  <SelectItem
-                    key={f.value}
-                    value={f.value}
-                    disabled={!isFormatAvailable(f.value)}
-                    title={isFormatAvailable(f.value) ? undefined : 'Not generated for this asset'}
-                  >
-                    {f.label}
-                  </SelectItem>
-                ))}
+                {FORMATS.map((f) => {
+                  // FR-EXP-03-F2/F3: a format that was not generated stays
+                  // disabled — unless it can be produced on this device for
+                  // free (ADR-0025), in which case it is selectable and says so.
+                  const available = isFormatAvailable(f.value);
+                  const convertible =
+                    !available && findLocalSourceKey(filePaths, catalog, f.value) !== null;
+                  let title: string | undefined;
+                  if (convertible) title = 'Not generated — can be converted on this device';
+                  else if (!available) title = 'Not generated for this asset';
+                  return (
+                    <SelectItem
+                      key={f.value}
+                      value={f.value}
+                      disabled={!available && !convertible}
+                      title={title}
+                    >
+                      {f.label}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
           {formatIsAvailable ? (
             <p className="text-sm text-text-muted">
-              The local {format.toUpperCase()} file will be copied to your chosen destination.
+              {isLocalConversion
+                ? `The ${format.toUpperCase()} file converted on this device (geometry only) will be copied to your chosen destination.`
+                : `The local ${format.toUpperCase()} file will be copied to your chosen destination.`}
+            </p>
+          ) : localSourceKey ? (
+            <p className="text-sm text-text-muted">
+              Not generated for this asset. It can be converted from the{' '}
+              {localSourceKey.toUpperCase()} file on this device for free — geometry only:
+              materials, textures, rigs and animations are not carried over. Generating it with
+              Meshy instead uses a Convert credit.
             </p>
           ) : (
             <p className="text-sm text-text-muted">
@@ -209,15 +301,26 @@ export function ExportDialog({ isOpen, onClose, asset }: ExportDialogProps) {
               {exportAsset.isPending ? 'Exporting...' : 'Export'}
             </Button>
           ) : (
-            <Button
-              variant="secondary"
-              className="border border-dashed border-primary text-primary"
-              onClick={handleGenerateAndExport}
-              disabled={isBusy}
-            >
-              <Sparkles className="mr-1 h-4 w-4" />
-              {convertMutation.isPending ? 'Starting...' : 'Generate & Export'}
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                className="border border-dashed border-primary text-primary"
+                onClick={handleGenerateAndExport}
+                disabled={isBusy}
+              >
+                <Sparkles className="mr-1 h-4 w-4" />
+                {convertMutation.isPending ? 'Starting...' : 'Generate & Export'}
+              </Button>
+              {localSourceKey ? (
+                <Button
+                  onClick={() => void handleConvertLocallyAndExport(localSourceKey)}
+                  disabled={isBusy}
+                >
+                  <HardDrive className="mr-1 h-4 w-4" />
+                  {convertLocal.isPending ? 'Converting...' : 'Convert Locally & Export'}
+                </Button>
+              ) : null}
+            </>
           )}
         </DialogFooter>
       </DialogContent>

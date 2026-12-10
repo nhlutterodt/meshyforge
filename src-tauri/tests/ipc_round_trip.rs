@@ -460,3 +460,86 @@ fn recovery_status_crosses_with_its_typed_wire_shape() {
     assert!(status["backupIds"].is_array(), "{status}");
     assert!(status["quarantineExists"].is_boolean(), "{status}");
 }
+
+// ─── Format registry and local conversion (ADR-0025) ───────────
+
+#[test]
+fn format_catalog_crosses_with_its_camel_case_wire_shape() {
+    let (_app, window, _kc) = harness();
+    let catalog = ipc(&window, "get_format_catalog", json!({}));
+    let entries = catalog.as_array().expect("catalog is an array");
+
+    let glb = entries
+        .iter()
+        .find(|entry| entry["key"] == "glb")
+        .expect("glb is registered");
+    // The exact keys `FormatInfo` in src/lib/meshy-types.ts reads.
+    assert_eq!(glb["kind"], "model");
+    assert_eq!(glb["localConvertSource"], true);
+    assert_eq!(glb["localConvertTarget"], true);
+    assert_eq!(glb["remoteConvertTarget"], true);
+    assert_eq!(glb["extensions"], json!(["glb"]));
+
+    let fbx = entries
+        .iter()
+        .find(|entry| entry["key"] == "fbx")
+        .expect("fbx is registered");
+    assert_eq!(fbx["localConvertTarget"], false);
+    assert!(entries.iter().any(|entry| entry["kind"] == "image"));
+}
+
+#[test]
+fn convert_asset_local_decodes_camel_case_args_and_validates_before_side_effects() {
+    let (_app, window, _kc) = harness();
+    // Rust params are `asset_id` / `source_key` / `target_format`; the webview
+    // sends camelCase (src/hooks/useConvertAssetLocal.ts). Reaching the
+    // INVALID_INPUT envelope proves all three decoded.
+    let malformed_id = ipc(
+        &window,
+        "convert_asset_local",
+        json!({ "assetId": "../escape", "sourceKey": "glb", "targetFormat": "stl" }),
+    );
+    assert_envelope(&malformed_id, "INVALID_INPUT");
+
+    let unsupported_target = ipc(
+        &window,
+        "convert_asset_local",
+        json!({
+            "assetId": "01a039b2-b12c-7b56-b955-7fe20515aed0",
+            "sourceKey": "glb",
+            "targetFormat": "fbx"
+        }),
+    );
+    assert_envelope(&unsupported_target, "INVALID_INPUT");
+
+    let snake_case = invoke_raw(
+        &window,
+        "convert_asset_local",
+        json!({ "asset_id": "x", "source_key": "glb", "target_format": "stl" }),
+    );
+    assert!(snake_case.is_err(), "snake_case keys are not the contract");
+}
+
+#[test]
+fn conversion_ledger_and_file_check_cross_the_seam() {
+    let (_app, window, _kc) = harness();
+    let asset_id = "01a039b2-b12c-7b56-b955-7fe20515aed0";
+
+    let ledger = ipc(
+        &window,
+        "list_asset_conversions",
+        json!({ "assetId": asset_id }),
+    );
+    assert_eq!(ledger, json!([]), "an asset with no conversions lists none");
+
+    // No such asset: the check is refused, not answered with an empty report.
+    let missing = ipc(
+        &window,
+        "verify_asset_files",
+        json!({ "assetId": asset_id }),
+    );
+    assert_envelope(&missing, "INVALID_INPUT");
+
+    let malformed = ipc(&window, "verify_asset_files", json!({ "assetId": "nope" }));
+    assert_envelope(&malformed, "INVALID_INPUT");
+}

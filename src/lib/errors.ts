@@ -111,6 +111,20 @@ export function handleMutationError(caught: unknown, context?: string): void {
       toast.error('Invalid Input', { description: error.message });
       break;
 
+    // ADR-0025. The backend message is already sanitized and specific (which
+    // check failed, never a path or URL), so it is the description.
+    case 'CORRUPT_FILE':
+      toast.error('Download Incomplete', { description: error.message });
+      break;
+
+    case 'CONVERSION_FAILED':
+      toast.error('Conversion Failed', { description: error.message });
+      break;
+
+    case 'CONVERSION_IN_PROGRESS':
+      toast.warning('Conversion In Progress', { description: error.message });
+      break;
+
     default:
       toast.error('Error', { description: error.message });
   }

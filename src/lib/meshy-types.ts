@@ -581,3 +581,87 @@ export interface CreativeLabBuildRequest {
   options?: CreativeLabBadgeOptions | CreativeLabLampOptions | CreativeLabKeycapOptions;
   targetFormat?: CreativeLabOutputFormat;
 }
+
+// ─── Format registry and local conversion (ADR-0025) ──────────
+//
+// Mirrors of `src-tauri/src/formats.rs` and `commands/conversions.rs`. Rust is
+// the source of truth: the frontend never hard-codes which formats convert
+// locally — it reads the catalog.
+
+export type FormatKind = 'image' | 'model' | 'motion' | 'material';
+
+/** One format registry entry. Mirrors `formats::FormatInfo`. */
+export interface FormatInfo {
+  key: string;
+  label: string;
+  kind: FormatKind;
+  extensions: string[];
+  mime: string;
+  /** The local engine can read this format (free, offline). */
+  localConvertSource: boolean;
+  /** The local engine can write this format (free, offline). */
+  localConvertTarget: boolean;
+  /** The provider's Convert task can produce this format (costs credits). */
+  remoteConvertTarget: boolean;
+}
+
+/** `file_paths` role prefix of a locally converted file (`localConversion.stl`). */
+export const LOCAL_CONVERSION_ROLE = 'localConversion';
+
+/** Result of `convert_asset_local`. Mirrors `LocalConversionResult`. */
+export interface LocalConversionResult {
+  conversionId: string;
+  /** The `file_paths` key the output is registered under. */
+  outputKey: string;
+  path: string;
+  sourceFormat: string;
+  targetFormat: string;
+  vertices: number;
+  triangles: number;
+  outputBytes: number;
+  outputSha256: string;
+  /** What a geometry-only conversion could not carry (`materials`, …). */
+  dropped: string[];
+  /** True when an existing, still-intact conversion was returned. */
+  reused: boolean;
+}
+
+export type ConversionStatus = 'running' | 'succeeded' | 'failed' | 'interrupted';
+
+/** One conversion ledger row. Mirrors `storage::conversions::ConversionRecord`. */
+export interface ConversionRecord {
+  id: string;
+  assetId: string;
+  sourceKey: string;
+  sourceFormat: string;
+  targetFormat: string;
+  outputKey: string;
+  status: ConversionStatus;
+  errorCode: string | null;
+  inputSha256: string | null;
+  outputSha256: string | null;
+  inputBytes: number;
+  outputBytes: number;
+  vertices: number;
+  triangles: number;
+  dropped: string[];
+  startedAt: number;
+  finishedAt: number;
+}
+
+export type AssetFileStatus =
+  | 'match'
+  | 'unverifiable'
+  | 'mismatch'
+  | 'missing'
+  | 'remote'
+  | 'invalid';
+
+/** One file's integrity verdict. Mirrors `AssetFileCheck`. */
+export interface AssetFileCheck {
+  key: string;
+  format: string | null;
+  status: AssetFileStatus;
+  reason: string | null;
+  bytes: number;
+}

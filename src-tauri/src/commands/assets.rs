@@ -64,7 +64,7 @@ fn canonicalize_existing_path(path: &str) -> Result<PathBuf, String> {
         .map_err(|_| error_json("INVALID_PATH", INVALID_PATH_MESSAGE))
 }
 
-fn canonical_asset_path(data_dir: &Path, path: &str) -> Result<PathBuf, String> {
+pub(crate) fn canonical_asset_path(data_dir: &Path, path: &str) -> Result<PathBuf, String> {
     let canonical_path = canonicalize_existing_path(path)?;
     let asset_root = data_dir
         .join("assets")
@@ -81,27 +81,19 @@ fn canonical_asset_path(data_dir: &Path, path: &str) -> Result<PathBuf, String> 
     Ok(canonical_path)
 }
 
+/// Confirm a user-selected image is a supported type whose CONTENT agrees with
+/// its extension. The signatures and MIME types come from the format registry
+/// (`crate::formats`, ADR-0025) — this function only owns the pairing rule.
 fn validated_image_mime(path: &Path, bytes: &[u8]) -> Result<&'static str, String> {
-    let extension = path
+    use crate::formats::{sniff_image, AssetFormat};
+
+    let declared = path
         .extension()
         .and_then(|value| value.to_str())
-        .map(str::to_ascii_lowercase)
         .ok_or_else(|| error_json("INVALID_IMAGE", "Select a PNG, JPEG, or WebP image."))?;
 
-    let detected_mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
-        Some("image/png")
-    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some("image/jpeg")
-    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some("image/webp")
-    } else {
-        None
-    };
-
-    match (extension.as_str(), detected_mime) {
-        ("png", Some("image/png")) => Ok("image/png"),
-        ("jpg" | "jpeg", Some("image/jpeg")) => Ok("image/jpeg"),
-        ("webp", Some("image/webp")) => Ok("image/webp"),
+    match (AssetFormat::from_extension(declared), sniff_image(bytes)) {
+        (Some(declared), Some(detected)) if declared == detected => Ok(detected.mime()),
         _ => Err(error_json(
             "INVALID_IMAGE",
             "The file contents do not match a supported image type.",

@@ -1,4 +1,5 @@
 // MeshyForge — Storage module
+pub mod conversions;
 pub mod database;
 pub mod recovery;
 pub mod recovery_protocol;

@@ -149,21 +149,25 @@ beforeEach(() => {
 
 describe('Routes', () => {
   describe('generate view', () => {
-    it('renders the 9-tab list and the active panel', () => {
+    it('renders the 9-tab list and the active panel', async () => {
       mockStore({ activeView: 'generate', activeGenerateTab: 'text-to-3d' });
 
       render(<Routes />);
 
+      // The tab list is static, so it renders synchronously...
       expect(screen.getByText('Text→3D')).toBeInTheDocument();
-      expect(screen.getByTestId('text-to-3d')).toBeInTheDocument();
+      // ...but the panel is lazy-loaded (BDL-03), so it resolves on a microtask.
+      expect(await screen.findByTestId('text-to-3d')).toBeInTheDocument();
     });
 
-    it('renders the creative-lab panel when that tab is active', () => {
+    it('renders the creative-lab panel when that tab is active', async () => {
       mockStore({ activeView: 'generate', activeGenerateTab: 'creative-lab' });
 
       render(<Routes />);
 
-      expect(screen.getByTestId('creative-lab')).toBeInTheDocument();
+      // BDL-03: CreativeLabPanel is lazy-loaded — `findByTestId` waits for the
+      // chunk to resolve, `getByTestId` would see only the Suspense fallback.
+      expect(await screen.findByTestId('creative-lab')).toBeInTheDocument();
       expect(screen.queryByTestId('text-to-3d')).not.toBeInTheDocument();
     });
 

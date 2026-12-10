@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | UI/UX Guardrails and Build Document |
-| **Version** | 1.0.2 |
-| **Date** | 2026-09-05 |
+| **Version** | 1.1.0 |
+| **Date** | 2026-12-04 |
 | **Status** | Approved for Implementation |
 | **Dependencies** | Technical Design Document v1.0.0, Tech Stack Specification v1.0.0 |
 
@@ -382,7 +382,7 @@ MeshyForge targets **WCAG 2.1 Level AA** conformance. Every guardrail in this se
 | **RND-07** | The R3F Canvas must use `dpr={[1, 2]}` to cap pixel ratio at 2x. Higher ratios cause GPU memory spikes on high-DPI displays. | [PERF] | Code review |
 | **RND-08** | The R3F Canvas must use `frameloop="demand"` when the user is not interacting with the 3D view (no orbit, no zoom). This prevents continuous WebGL rendering when idle. Switch to `frameloop="always"` on pointer-down. | [PERF] | Code review |
 | **RND-09** | GLB models loaded via `useGLTF` must be cleared from the Three.js cache when the component unmounts. Use `useGLTF.clear(path)` in a cleanup effect to prevent memory leaks across asset previews. | [PERF] | Code review |
-| **RND-10** | No component may mount the R3F Canvas until the user opens the asset detail view. The Canvas is lazy-loaded via `React.lazy()`. | [PERF] | Vite manualChunks + React.lazy |
+| **RND-10** | No component may mount the R3F Canvas until the user opens the asset detail view. The Canvas is lazy-loaded via `React.lazy()`. | [PERF] | `React.lazy` + `Suspense`, verified by `npm run bundle:check` (BDL-02) |
 
 ### 6.2 Data Loading Performance
 
@@ -401,12 +401,13 @@ MeshyForge targets **WCAG 2.1 Level AA** conformance. Every guardrail in this se
 
 | Rule ID | Rule | Category | Enforcement |
 |---|---|---|---|
-| **BDL-01** | The initial JS bundle (before code-splitting) must not exceed 300 KB gzipped. The Vite manualChunks config splits `react-vendor`, `three-vendor`, and `query-vendor` into separate chunks. | [PERF] | `vite build --report` (rollup-plugin-visualizer) |
-| **BDL-02** | The `three-vendor` chunk is loaded only when the user opens the 3D preview. `const AssetPreview3D = React.lazy(() => import('./AssetPreview3D'))`. | [PERF] | React.lazy + Suspense |
-| **BDL-03** | The Creative Lab panel is loaded only when the user navigates to the Creative Lab tab. `const CreativeLabPanel = React.lazy(() => import('./CreativeLabPanel'))`. | [PERF] | React.lazy + Suspense |
-| **BDL-04** | No component may import from `three` directly. All Three.js imports go through `@react-three/fiber` and `@react-three/drei`. This ensures tree-shaking works correctly. | [PERF] | Biome lint: ban `from 'three'` except in `AssetPreview3D.tsx` |
-| **BDL-05** | No icon may be imported via barrel import (`import { Icon1, Icon2, ... } from 'lucide-react'`). Use named imports: `import { Icon1 } from 'lucide-react'`. | [PERF] | Biome lint: enforce named imports from `lucide-react` |
-| **BDL-06** | The TanStack Query DevTools are only included in development builds. `import.meta.env.DEV` guard around `<ReactQueryDevtools />`. | [PERF] | Conditional import |
+| **BDL-01** | The **startup closure** — the entry chunk plus every chunk reachable from it by *static* `import` only, excluding dynamic `import()` edges — must not exceed **185 KB gzipped**. Measured 167.1 KB at ADR-0024. Ratchet down; raising the budget requires an ADR. | [PERF] | `npm run bundle:check` (`scripts/check-bundle-budget.mjs`) in CI `frontend-checks`, after `npm run build` |
+| **BDL-02** | No Three.js / R3F / drei code may be **statically reachable from the entry chunk**. The 3D preview is reachable only through a dynamic `import()` behind `React.lazy()` + `Suspense`. Phrased as a graph property, never a chunk name — Rollup names chunks after their source module and those names change. | [PERF] | `npm run bundle:check` (fails if any `/three/` chunk is in the startup closure) + `runtime-guardrails.test.ts` |
+| **BDL-03** | Every generate panel is lazy-loaded, so only the active tab's chunk is fetched. All nine are **named** exports, so the boundary must be `lazy(() => import('@components/generate/XPanel').then((m) => ({ default: m.XPanel })))` — `React.lazy(() => import('./XPanel'))` assumes a *default* export and resolves to `undefined`. Each is wrapped `ErrorBoundary > Suspense` (that order: a rejected dynamic import surfaces as a render error, which only an ancestor boundary catches). | [PERF] | `runtime-guardrails.test.ts` — asserts all nine panels use the named-export lazy form and that `Suspense` sits inside `ErrorBoundary` |
+| **BDL-04** | No component may import from `three` directly. All Three.js imports go through `@react-three/fiber` and `@react-three/drei`. This ensures tree-shaking works correctly. | [PERF] | **Not mechanically enforced.** No `noRestrictedImports` rule exists in `biome.json` or `eslint.config.js`. Partially covered by `runtime-guardrails.test.ts`, which bans the drei *root barrel* but not bare `from 'three'`. Registered as tech debt by ADR-0024 |
+| **BDL-05** | No icon may be imported via barrel import (`import { Icon1, Icon2, ... } from 'lucide-react'`). Use named imports: `import { Icon1 } from 'lucide-react'`. | [PERF] | **Not mechanically enforced.** No such Biome or ESLint rule exists. Registered as tech debt by ADR-0024 |
+| **BDL-06** | The TanStack Query DevTools are only included in development builds. `import.meta.env.DEV` guard around `<ReactQueryDevtools />`. | [PERF] | Conditional import (`main.tsx`) — satisfied |
+| **BDL-07** | `build.rollupOptions.output.manualChunks` must not name any package reachable from **both** the entry and a dynamic boundary. Vendor splitting is omitted from this project's build config by default: Tauri embeds `frontendDist` in the binary, so there is no HTTP cache to preserve across chunk boundaries, while a named chunk creates a static edge that silently defeats `React.lazy()`. Reintroducing `manualChunks` requires an ADR. | [PERF] | `runtime-guardrails.test.ts` (asserts `vite.config.ts`, comments stripped, contains no `manualChunks`) + `npm run bundle:check` |
 
 ### 6.4 Memory Management
 
@@ -1113,8 +1114,8 @@ Phase 5: Polish and Release
    - `Delete` → Delete selected asset (with confirmation dialog)
 
 4. **Performance Optimization**
-   - Code-splitting verified (three-vendor chunk loads only on 3D preview)
-   - Bundle size audit (≤ 300 KB gzipped initial load)
+   - Code-splitting verified (`npm run bundle:check` reports no `/three/` chunk in the startup closure)
+   - Bundle size audit (startup closure ≤ 185 KB gzipped — BDL-01)
    - Memory leak audit (open/close 3D preview 20 times, verify no growth)
 
 5. **Accessibility Audit**
@@ -1144,7 +1145,7 @@ Phase 5: Polish and Release
 **Quality Gate:**
 - [ ] Full end-to-end test passes on all three platforms
 - [ ] Playwright e2e tests pass for: first launch, API key setup, generate model, view in gallery, export
-- [ ] Bundle size ≤ 300 KB gzipped (initial load, excluding lazy chunks)
+- [ ] Startup closure ≤ 185 KB gzipped and contains no Three.js chunk (`npm run bundle:check`)
 - [ ] No memory leaks detected in 3D preview cycling
 - [ ] All accessibility tests pass (keyboard, screen reader, contrast, reduced motion)
 - [ ] `npm run lint`, `npx tsc --noEmit`, `cargo clippy`, `cargo test` all pass
@@ -1178,7 +1179,7 @@ Every push and pull request must pass these checks:
 | **Contrast verification** | Manual check of all text/background pairs per §5.5 | All pairs ≥ 4.5:1 (normal text) or ≥ 3:1 (large text, UI components) |
 | **Reduced motion** | Enable `prefers-reduced-motion: reduce` in OS | All animations instant, spinners replaced with text, no motion |
 | **Memory leak** | Open/close 3D preview 20 times, observe DevTools memory | No sustained memory growth |
-| **Bundle size** | `vite build` + bundle analyzer | Initial load ≤ 300 KB gzipped |
+| **Bundle size** | `npm run build && npm run bundle:check` | Startup closure ≤ 185 KB gzipped; no Three.js chunk statically reachable (BDL-01/02) |
 | **Offline mode** | Disable network, browse gallery, preview 3D, export | All local features work; only generation fails gracefully |
 | **Error recovery** | Trigger 402, 401, 429, network error | Each shows appropriate toast, retry works, no crashes |
 
@@ -1398,7 +1399,7 @@ npx shadcn@latest add popover   # For tag color picker, preset menu
 | **Motion** (MOT-01–04) | 4 | Manual reduced-motion test + CSS media query |
 | **Rendering** (RND-01–10) | 10 | React DevTools Profiler + code review |
 | **Data** (DAT-01–08) | 8 | TanStack Query config + code review |
-| **Bundle** (BDL-01–06) | 6 | Bundle analyzer + Vite config |
+| **Bundle** (BDL-01–07) | 7 | `npm run bundle:check` (startup-closure budget + chunk-graph assertion) + Vitest runtime guardrails |
 | **Memory** (MEM-01–05) | 5 | DevTools memory profiler + code review |
 | **Contract** (CTR-01–10) | 10 | Code review (lib/tauri.ts is single import point) |
 | **3D Viewport** (VP-01–14) | 14 | Vitest runtime guardrails + component tests + Tauri smoke test + memory leak test |

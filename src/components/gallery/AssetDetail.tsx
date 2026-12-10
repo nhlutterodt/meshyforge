@@ -48,7 +48,10 @@ function fileName(path: string) {
   return separator === -1 ? path : path.slice(separator + 1);
 }
 
-// Lazy-load 3D preview (code-splitting: three-vendor chunk)
+// Lazy-load the 3D preview so Three.js/R3F/drei stay off the startup path
+// (BDL-02). This boundary only holds because vite.config.ts does NOT name these
+// packages in `manualChunks` — doing so gives the entry a static edge to the
+// whole chunk and silently defeats the split. `npm run bundle:check` guards it.
 const AssetPreview3D = lazy<ComponentType<{ readonly asset: AssetRow }>>(() =>
   import('@components/gallery/AssetPreview3D')
     .then((module) => ({ default: module.AssetPreview3D }))

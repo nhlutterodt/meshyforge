@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Test Plan |
-| **Version** | 1.0.1 |
-| **Date** | 2026-08-26 |
+| **Version** | 1.0.2 |
+| **Date** | 2026-12-04 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 7) |
 | **Dependencies** | FRD v1.0.0 §5 (acceptance criteria, canonical source), CSD v1.0.0 §11 (testing standards), UI/UX v1.0.0 §13 (quality gates) |
 
@@ -49,7 +49,7 @@ Every test case below is tagged with one of four types, chosen by where the beha
 | **Rust unit test** | `RUST` | `cargo test`, `#[tokio::test]`, `wiremock` for HTTP, tempdir for filesystem (CSD §11.3) | Backend-only logic: `MeshyClient`, SQLite queries, file storage, keychain — anything in `src-tauri/` with no UI surface |
 | **React component test** | `RTL` | Vitest + Testing Library + `userEvent`, `invoke` mocked (CSD §11.1) | Component rendering, form validation, state transitions, accessibility attributes — anything that can be verified against a mocked IPC boundary without a real backend or real GPU |
 | **Playwright E2E test** | `E2E` | Playwright + Tauri WebDriver (TSS §9, full app flows) | Cross-process behavior that only exists when frontend and backend are both real: full generate→poll→download→gallery workflows, OS-level interactions (file dialogs, keychain, notifications), and the camera/WebGL interactions that jsdom cannot execute |
-| **CI/Build Gate** | `GATE` | Biome, `tsc`, Clippy, `rustfmt`, `cargo audit`, bundle analyzer (UI/UX §13.1) | Acceptance criteria that are really statements about the toolchain/pipeline itself, not runtime behavior of a component |
+| **CI/Build Gate** | `GATE` | Biome, `tsc`, Clippy, `rustfmt`, `cargo audit`, `npm run bundle:check` (UI/UX §13.1, §6.3 BDL-01/02) | Acceptance criteria that are really statements about the toolchain/pipeline itself, not runtime behavior of a component |
 
 Coverage targets (CSD §11.4, restated for reference, not redefined here): `src/components/` ≥ 70% lines, `src/hooks/` ≥ 80%, `src/lib/` ≥ 90%, `src/stores/` ≥ 80%, `src-tauri/src/meshy/` ≥ 80%, `src-tauri/src/storage/` ≥ 80%, `src-tauri/src/commands/` ≥ 60%, `src-tauri/src/security/` ≥ 50%. Frontend test suite overall must hit ≥ 70% lines / ≥ 70% functions per UI/UX §13.1.
 
@@ -70,7 +70,7 @@ Each test case ID is `TC-<domain>-<feature-number>-<sequence>`, e.g. `TC-GEN-01-
 | TC-INF-01-03 | `ci_typecheck__tsc_reports_zero_errors` | GATE | `npx tsc --noEmit` → 0 errors |
 | TC-INF-01-04 | `ci_rust_lint__clippy_reports_zero_warnings` | GATE | `cargo clippy -- -D warnings` → 0 warnings |
 | TC-INF-01-05 | `ci_pipeline__passes_on_ubuntu_windows_and_macos` | GATE | CI green on all 3 platform runners on push |
-| TC-INF-01-06 | `bundle__initial_js_is_under_300kb_gzipped` | GATE | NFR-INF-01-2, bundle analyzer check |
+| TC-INF-01-06 | `bundle__startup_closure_is_under_185kb_gzipped` | GATE | NFR-INF-01-2, UI/UX §6.3 BDL-01/02. `npm run build && npm run bundle:check` → exit 0: startup closure ≤ 185 KB gzipped **and** no `/three/` chunk statically reachable from the entry. (Renamed from `bundle__initial_js_is_under_300kb_gzipped` by ADR-0024 — the old name encoded a threshold the build violated at 457.0 KB, and no analyzer existed to check it.) |
 
 ### FR-INF-02: Tauri IPC Contract Layer (Must · Phase 0)
 

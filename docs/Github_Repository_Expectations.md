@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | GitHub Repository Expectations and Behaviors |
-| **Version** | 1.0.2 |
-| **Date** | 2026-10-11 |
+| **Version** | 1.0.3 |
+| **Date** | 2026-12-04 |
 | **Status** | Approved for Implementation |
 | **Dependencies** | TDD v1.0.0, TSS v1.0.0, UI/UX v1.0.0, CSD v1.0.0, FRD v1.0.0 |
 
@@ -1251,7 +1251,7 @@ The following checklist must be completed and documented in the PR description f
 - [ ] Contrast: All text/background pairs in the affected view meet 4.5:1 (normal) or 3:1 (large/UI)
 - [ ] Reduced motion: Enable `prefers-reduced-motion: reduce`; all animations are instant; spinners show text
 - [ ] Memory leak: Open/close the affected view 20 times; no sustained memory growth in DevTools
-- [ ] Bundle size: `npm run build` produces initial load ≤ 300 KB gzipped
+- [ ] Bundle size: `npm run build && npm run bundle:check` passes — startup closure ≤ 185 KB gzipped and no Three.js chunk statically reachable from the entry (ADR-0024, UI/UX BDL-01/02)
 - [ ] Offline mode: Disable network; affected view works for local operations; only generation fails gracefully
 - [ ] Error recovery: Trigger 402, 401, 429, network error; each shows appropriate toast; retry works; no crashes
 ```

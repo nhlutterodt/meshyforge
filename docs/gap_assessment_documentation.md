@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Documentation Gap Assessment |
-| **Version** | 1.0.0 |
-| **Date** | 2025 |
+| **Version** | 1.0.1 |
+| **Date** | 2026-12-04 |
 | **Status** | Final |
 | **Scope** | Gaps assessed as "Practical to generate? ✅ Yes" only |
 | **Deferred Scope** | Partially-practical gaps (Gaps 2, 6, 10) — scheduled for a later run |
@@ -391,8 +391,8 @@ Goal: production-ready, cross-platform builds, documentation.
 | 5.2 | Implement all empty states (UI/UX §9.2) and error states (UI/UX §9.3) | UI/UX §9.2, §9.3 | Each empty/error state renders correctly | Phase 4 gate |
 | 5.3 | Add 429/5xx network retry logic | CSD §10, UI/UX §12.7 | Retry recovers from transient errors | 5.2 |
 | 5.4 | Implement keyboard shortcuts (`Cmd/Ctrl+K`, `Escape`, `Delete`) | UI/UX §12.7 | Each shortcut fires its action | Phase 4 gate |
-| 5.5 | Verify code-splitting (three-vendor chunk lazy-loads) | TSS §4.3, CSD §13 | Bundle analyzer confirms lazy chunks | Phase 4 gate |
-| 5.6 | Bundle size audit (≤ 300 KB gzipped initial) | UI/UX §13.2 | Initial load meets threshold | 5.5 |
+| 5.5 | Verify code-splitting (no Three.js chunk in the startup closure) | TSS §4.3, CSD §13, UI/UX §6.3 BDL-01/02 | `npm run bundle:check` passes in CI | Phase 4 gate — automated by ADR-0024; previously never verified |
+| 5.6 | Bundle size audit (startup closure ≤ 185 KB gzipped) | UI/UX §13.2, §6.3 BDL-01 | `npm run bundle:check` passes | 5.5 |
 | 5.7 | Memory leak audit (open/close 3D preview ×20) | UI/UX §13.2 | No sustained memory growth | 4.11 |
 | 5.8 | Accessibility audit (keyboard, screen reader, contrast, reduced motion) | UI/UX §5, §13.2 | All WCAG 2.1 AA checks pass | Phase 4 gate |
 | 5.9 | Cross-platform testing (macOS arm64/x86_64, Windows x64, Linux x64) | TSS §20, UI/UX §12.7 | Full workflow passes on all 4 targets | 5.8 |
@@ -402,7 +402,7 @@ Goal: production-ready, cross-platform builds, documentation.
 | 5.13 | Create `docs/CHANGELOG.md` (v1.0.0) | GREB §10 | Release notes present | 5.10 |
 | 5.14 | Update `README.md` with download links | GREB §14.2 | Download links present and valid | 5.10 |
 
-**Phase 5 Quality Gate** (UI/UX §12.7): full E2E passes on all platforms; Playwright e2e covers first launch, API key setup, generate, gallery view, export; bundle ≤ 300 KB gzipped; no memory leaks; all a11y tests pass; lint + tsc + clippy + cargo test pass; release workflow produces valid installers; README correct.
+**Phase 5 Quality Gate** (UI/UX §12.7): full E2E passes on all platforms; Playwright e2e covers first launch, API key setup, generate, gallery view, export; startup closure ≤ 185 KB gzipped with no Three.js chunk statically reachable (`npm run bundle:check`, ADR-0024); no memory leaks; all a11y tests pass; lint + tsc + clippy + cargo test pass; release workflow produces valid installers; README correct.
 
 ### 8.4 IEP Generation Rules
 1. **No content duplication.** Every step points to its source section. The IEP never reproduces a code block, config file, or acceptance criterion verbatim.

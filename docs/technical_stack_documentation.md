@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Tech Stack Specification |
-| **Version** | 1.0.2 |
-| **Date** | 2026-10-11 |
+| **Version** | 1.0.3 |
+| **Date** | 2026-12-04 |
 | **Status** | Approved for Implementation |
 
 ---
@@ -338,15 +338,13 @@ export default defineConfig({
     target: 'esnext',     // Tauri webview supports modern JS
     sourcemap: false,     // Disable for production (smaller bundle)
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
-          'query-vendor': ['@tanstack/react-query'],
-        },
-      },
-    },
+    // No `rollupOptions.output.manualChunks` — deliberately. See ADR-0024 / BDL-07.
+    // Naming a vendor chunk also claims its transitives: `@react-three/fiber`
+    // pulls in `scheduler`, the entry needs `scheduler` via react-dom, so Rollup
+    // gives the entry a hard STATIC edge to the whole Three.js chunk. That
+    // modulepreloaded 1.1 MB at launch and silently defeated `React.lazy()`.
+    // Function-form `manualChunks` reproduces the same edge — measured.
+    // `npm run bundle:check` guards the startup closure instead.
   },
 });
 ```
@@ -691,7 +689,7 @@ three.js (~600 KB minified)
 └── Postprocessing (EffectComposer)    ← NOT included in MVP (deferred)
 ```
 
-The `three` package is large (~600 KB). It's split into a separate Vite chunk (`three-vendor`) to avoid blocking the initial app load. The 3D viewer is lazy-loaded only when the user opens an asset detail view.
+The `three` package is large (~600 KB). It is kept out of the startup closure by a dynamic `import()` behind `React.lazy()` in `AssetDetail.tsx` — **not** by `manualChunks`, which produces the opposite result (ADR-0024 / BDL-07: naming `@react-three/fiber` in `manualChunks` gave the entry a static edge to the whole chunk, so it was modulepreloaded at launch). The 3D viewer loads only when the user opens an asset detail view; `npm run bundle:check` verifies this on every PR.
 
 ### 7.4 R3F Canvas Configuration
 

@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Coding Standards Document |
-| **Version** | 1.0.4 |
-| **Date** | 2026-10-30 |
+| **Version** | 1.0.5 |
+| **Date** | 2026-12-04 |
 | **Status** | Approved for Implementation |
 | **Dependencies** | Technical Design Document v1.0.0 (TDD), Tech Stack Specification v1.0.0 (TSS), UI/UX Guardrails and Build Document v1.0.0 (UI/UX) |
 
@@ -94,7 +94,7 @@ Every standard in this document is traceable to an upstream requirement. This ma
 |---|---|---|---|
 | §2 — Tauri 2.x | `tauri.conf.json` with asset protocol, CSP, capabilities | §7 | Asset protocol scope enforced; CSP allows `asset://` |
 | §3 — TypeScript 5.7 | `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` | §4 | All flags enforced; no `any`; no unchecked indexing |
-| §4 — Vite 6 | Manual chunks for react-vendor, three-vendor, query-vendor | §13 | Lazy loading for 3D; code-splitting for Creative Lab |
+| §4 — Vite 6 | No `manualChunks` (ADR-0024/BDL-07); code-splitting is by dynamic `import()` only | §13 | Lazy loading for the 3D preview and all nine generate panels |
 | §5 — Tailwind 4 + shadcn/ui | `@theme` tokens; shadcn/ui copy-paste components | §9 | No raw hex; no inline styles for colors; token usage only |
 | §6 — Zustand 5 + TanStack Query 5 | State boundary: server=Query, UI=Zustand, form=useState | §8 | Enforced per TSS §6.7; selector functions required |
 | §7 — R3F 9 + drei 10 | `dpr={[1,2]}`, `frameloop="demand"`, `useGLTF.clear()` | §5, §13 | Canvas lifecycle rules; memory cleanup on unmount |
@@ -112,7 +112,7 @@ Every standard in this document is traceable to an upstream requirement. This ma
 | §2 — Design tokens | 11 color tokens, 3 radii, 2 fonts; no raw hex in components | §9 | TKN-01–08 enforced via Biome + code review |
 | §4 — Component taxonomy | 5 categories with state access matrix | §5 | CMP-01–07; state access matrix enforced |
 | §5 — Accessibility | WCAG 2.1 AA; 15 semantic rules, 10 keyboard rules | §5, §12 | KBD-01–10, SEM-01–15 enforced |
-| §6 — Performance | 10 rendering rules, 8 data rules, 6 bundle rules | §13 | RND-01–10, DAT-01–08, BDL-01–06 enforced |
+| §6 — Performance | 10 rendering rules, 8 data rules, 7 bundle rules | §13 | RND-01–10, DAT-01–08 enforced; BDL-01–03/06/07 enforced by `npm run bundle:check` + runtime guardrails; BDL-04/05 not yet mechanically enforced (ADR-0024 tech debt) |
 | §7 — Decoupling contract | `lib/tauri.ts` is sole IPC import point; 10 contract rules | §7 | CTR-01–10 enforced; no file imports `@tauri-apps/api/core` except `lib/tauri.ts` |
 | §12 — Build phases | 6 phases with dependencies and quality gates | §14, §18 | Phases sequential; quality gates must pass before proceeding |
 
@@ -1598,7 +1598,7 @@ async fn test_get_balance_401_unauthorized() {
 | **PRF-07** | No `useEffect` may perform synchronous computation > 5ms. Heavy work goes to Rust. | RND-04 | UI/UX §6.1 |
 | **PRF-08** | Zustand selectors must use the function form: `useStore((s) => s.field)`. | RND-05 | UI/UX §6.1 |
 | **PRF-09** | TanStack Query keys must be stable. Use `useMemo` for complex keys. | RND-06 | UI/UX §6.1 |
-| **PRF-10** | The `three-vendor` chunk is lazy-loaded via `React.lazy()`. | BDL-02 | UI/UX §6.3 |
+| **PRF-10** | No Three.js / R3F / drei code may be statically reachable from the entry chunk. The 3D preview is reached only through a dynamic `import()` behind `React.lazy()` + `Suspense`. Express this as a property of the chunk graph, never as a chunk name. | BDL-02 | UI/UX §6.3 |
 | **PRF-11** | No component may import from `three` directly. All Three.js access via R3F/drei. | BDL-04 | UI/UX §6.3 |
 | **PRF-12** | Lucide icons must use named imports, not barrel imports. | BDL-05 | UI/UX §6.3 |
 | **PRF-13** | TanStack Query DevTools are gated behind `import.meta.env.DEV`. | BDL-06 | UI/UX §6.3 |
@@ -1606,7 +1606,7 @@ async fn test_get_balance_401_unauthorized() {
 | **PRF-15** | Credit balance refetches at most every 60 seconds. | DAT-04 | UI/UX §6.2 |
 | **PRF-16** | Thumbnails load from local filesystem via `asset://` protocol, not remote URLs. | DAT-05 | UI/UX §6.2 |
 | **PRF-17** | Search is debounced (300ms minimum). | FRM pattern | UI/UX §8.2 |
-| **PRF-18** | Initial JS bundle ≤ 300 KB gzipped. | BDL-01 | UI/UX §6.3 |
+| **PRF-18** | Startup closure (entry chunk + statically-reachable chunks) ≤ 185 KB gzipped. Measured 167.1 KB. | BDL-01 | UI/UX §6.3 |
 
 ### 13.2 Backend Performance
 
@@ -2089,7 +2089,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 | MOT-01–04 | Motion | Reduced motion, no auto-scroll | UI/UX §5.6 |
 | RND-01–10 | Rendering | Re-renders, keys, virtualization | UI/UX §6.1 |
 | DAT-01–08 | Data loading | Polling, thumbnails, staleTime | UI/UX §6.2 |
-| BDL-01–06 | Bundle | Chunk splitting, lazy loading, tree-shaking | UI/UX §6.3 |
+| BDL-01–07 | Bundle | Startup-closure budget, lazy loading, tree-shaking, no vendor `manualChunks` | UI/UX §6.3 |
 | MEM-01–05 | Memory | Canvas unmount, GLTF clear, gcTime | UI/UX §6.4 |
 | CTR-01–10 | Decoupling | lib/tauri.ts sole import, no direct HTTP | UI/UX §7.2 |
 | VP-01–14 | 3D viewport | Canvas lifecycle, dpr, frameloop, control registry, local-first rule | UI/UX §10.1 |

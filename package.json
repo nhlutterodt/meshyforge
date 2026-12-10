@@ -14,6 +14,7 @@
     "layout:check": "node scripts/check-root-layout.mjs",
     "licenses:npm": "node scripts/check-npm-licenses.mjs",
     "deps:check": "node scripts/check-dependency-rules.mjs",
+    "bundle:check": "node scripts/check-bundle-budget.mjs",
     "test": "vitest run",
     "test:guardrails": "vitest run src/lib/runtime-guardrails.test.ts",
     "test:watch": "vitest",

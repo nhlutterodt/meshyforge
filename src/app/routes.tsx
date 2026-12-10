@@ -6,27 +6,20 @@ import { AssetDetail } from '@components/gallery/AssetDetail';
 import { AssetGrid } from '@components/gallery/AssetGrid';
 import { SearchBar } from '@components/gallery/SearchBar';
 import { TagFilter } from '@components/gallery/TagFilter';
-import { AnimationPanel } from '@components/generate/AnimationPanel';
-import { CreativeLabPanel } from '@components/generate/CreativeLabPanel';
-import { ImageGenPanel } from '@components/generate/ImageGenPanel';
-import { ImageTo3DPanel } from '@components/generate/ImageTo3DPanel';
-import { MultiImagePanel } from '@components/generate/MultiImagePanel';
-import { PostProcessPanel } from '@components/generate/PostProcessPanel';
-import { PrintPanel } from '@components/generate/PrintPanel';
-import { RiggingPanel } from '@components/generate/RiggingPanel';
-import { TextTo3DPanel } from '@components/generate/TextTo3DPanel';
 import { AboutPanel } from '@components/settings/AboutPanel';
 import { ApiKeyManager } from '@components/settings/ApiKeyManager';
 import { PreferencesPanel } from '@components/settings/PreferencesPanel';
 import { TaskMonitor } from '@components/tasks/TaskMonitor';
 import { Separator } from '@components/ui/separator';
+import { Skeleton } from '@components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@components/ui/tabs';
 import { useActiveTaskPolling } from '@hooks/useActiveTaskPolling';
 import { useAllTags } from '@hooks/useAllTags';
 import { useKeyboardShortcuts } from '@hooks/useKeyboardShortcuts';
 import { useNotifications } from '@hooks/useNotifications';
 import { useAppStore } from '@stores/appStore';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { Suspense, lazy, useState } from 'react';
 
 // A crash in one generate panel should not take down the whole app — the
 // sidebar, tabs, and other panels stay usable. See docs/LESSONS_LEARNED.md.
@@ -38,6 +31,70 @@ function GeneratePanelFallback() {
         Switch to another tab and back, or restart the app if the problem persists.
       </p>
     </div>
+  );
+}
+
+// The nine generate panels are lazy-loaded so only the active tab's code is
+// fetched — BDL-03: "The Creative Lab panel is loaded only when the user
+// navigates to the Creative Lab tab." `TabsContent` unmounts inactive panels, so
+// at most one panel chunk is live per visit, and React caches the resolved
+// module across tab switches (no refetch on return).
+//
+// Every panel is a NAMED export, hence the `.then((m) => ({ default: m.X }))`
+// form — the same idiom AssetDetail.tsx uses for the 3D preview. The snippet in
+// §6.3 (`React.lazy(() => import('./X'))`) assumed a default export and would
+// resolve to `undefined`.
+//
+// A rejected import is NOT caught here (unlike the 3D preview): it propagates to
+// the wrapping ErrorBoundary, which renders GeneratePanelFallback. That is the
+// intended containment — one broken panel must not take down the sidebar/tabs.
+const TextTo3DPanel = lazy(() =>
+  import('@components/generate/TextTo3DPanel').then((m) => ({ default: m.TextTo3DPanel })),
+);
+const ImageTo3DPanel = lazy(() =>
+  import('@components/generate/ImageTo3DPanel').then((m) => ({ default: m.ImageTo3DPanel })),
+);
+const MultiImagePanel = lazy(() =>
+  import('@components/generate/MultiImagePanel').then((m) => ({ default: m.MultiImagePanel })),
+);
+const PostProcessPanel = lazy(() =>
+  import('@components/generate/PostProcessPanel').then((m) => ({ default: m.PostProcessPanel })),
+);
+const RiggingPanel = lazy(() =>
+  import('@components/generate/RiggingPanel').then((m) => ({ default: m.RiggingPanel })),
+);
+const AnimationPanel = lazy(() =>
+  import('@components/generate/AnimationPanel').then((m) => ({ default: m.AnimationPanel })),
+);
+const ImageGenPanel = lazy(() =>
+  import('@components/generate/ImageGenPanel').then((m) => ({ default: m.ImageGenPanel })),
+);
+const PrintPanel = lazy(() =>
+  import('@components/generate/PrintPanel').then((m) => ({ default: m.PrintPanel })),
+);
+const CreativeLabPanel = lazy(() =>
+  import('@components/generate/CreativeLabPanel').then((m) => ({ default: m.CreativeLabPanel })),
+);
+
+/** Shown while a panel chunk resolves. Panels load from the embedded local
+ *  bundle, so this is a first-visit flash, not a network wait. */
+function PanelSkeleton() {
+  return (
+    <div aria-busy="true" className="mx-auto max-w-2xl space-y-3 py-8">
+      <Skeleton className="h-8 w-full" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+/** One containment boundary per panel: a crash OR a failed chunk load stays
+ *  inside the active tab. ErrorBoundary must wrap Suspense — a rejected
+ *  `import()` surfaces as a render error, which only an ancestor boundary sees. */
+function PanelBoundary({ children }: { readonly children: ReactNode }) {
+  return (
+    <ErrorBoundary fallback={<GeneratePanelFallback />}>
+      <Suspense fallback={<PanelSkeleton />}>{children}</Suspense>
+    </ErrorBoundary>
   );
 }
 
@@ -80,49 +137,49 @@ export function Routes() {
             <TabsTrigger value="creative-lab">Lab</TabsTrigger>
           </TabsList>
           <TabsContent value="text-to-3d">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <TextTo3DPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="image-to-3d">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <ImageTo3DPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="multi-image">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <MultiImagePanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="post-process">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <PostProcessPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="rigging">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <RiggingPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="animation">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <AnimationPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="image-gen">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <ImageGenPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="print">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <PrintPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
           <TabsContent value="creative-lab">
-            <ErrorBoundary fallback={<GeneratePanelFallback />}>
+            <PanelBoundary>
               <CreativeLabPanel />
-            </ErrorBoundary>
+            </PanelBoundary>
           </TabsContent>
         </Tabs>
       );

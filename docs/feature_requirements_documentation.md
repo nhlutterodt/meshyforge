@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Feature Requirements Document (FRD) |
-| **Version** | 1.0.1 |
-| **Date** | 2026-08-26 |
+| **Version** | 1.0.2 |
+| **Date** | 2026-12-04 |
 | **Status** | Approved for Implementation |
 | **Scope** | MVP (v1.0.0) |
 | **Dependencies** | TDD v1.0.0, TSS v1.0.0, UI/UX v1.0.0, CSD v1.0.0 |
@@ -371,7 +371,7 @@ THEN all checks pass on all three platforms
 | ID | Requirement |
 |---|---|
 | NFR-INF-01-1 | App window launches in ≤ 3 seconds on all platforms |
-| NFR-INF-01-2 | Initial JS bundle ≤ 300 KB gzipped (UI/UX BDL-01) |
+| NFR-INF-01-2 | Startup closure (entry chunk + statically-reachable chunks) ≤ 185 KB gzipped (UI/UX BDL-01, ADR-0024). Measured 167.1 KB. Enforced by `npm run bundle:check` in CI |
 | NFR-INF-01-3 | All CI checks complete in ≤ 10 minutes per platform |
 
 **Source Alignment:**
@@ -4258,7 +4258,7 @@ All quality gates from UI/UX §13 must pass:
 | Manual: Contrast | All pairs ≥ 4.5:1 (normal) or ≥ 3:1 (large/UI) | UI/UX §13.2 |
 | Manual: Reduced motion | All animations instant, spinners replaced | UI/UX §13.2 |
 | Manual: Memory leak | No sustained growth after 20 open/close cycles | UI/UX §13.2 |
-| Manual: Bundle size | Initial load ≤ 300 KB gzipped | UI/UX §13.2 |
+| Automated: Bundle size | Startup closure ≤ 185 KB gzipped, no Three.js chunk statically reachable (`npm run bundle:check`) | UI/UX §13.2, §6.3 BDL-01/02 |
 | Manual: Offline mode | Local features work; only generation fails | UI/UX §13.2 |
 | Manual: Error recovery | 402, 401, 429, network error all handled | UI/UX §13.2 |
 | Manual: Cross-platform | Full workflow on macOS, Windows, Linux | UI/UX §13.2 |

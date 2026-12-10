@@ -13,10 +13,12 @@
 
 import { describe, expect, it } from 'vitest';
 import commandsAssetsSource from '../../src-tauri/src/commands/assets.rs?raw';
+import commandsEventsSource from '../../src-tauri/src/commands/events.rs?raw';
 import commandsRecoverySource from '../../src-tauri/src/commands/recovery.rs?raw';
 import libRsSource from '../../src-tauri/src/lib.rs?raw';
 import meshyModelsSource from '../../src-tauri/src/meshy/models.rs?raw';
 import providerTypesSource from '../../src-tauri/src/provider/types.rs?raw';
+import storageTrackingSource from '../../src-tauri/src/storage/tracking.rs?raw';
 import meshyTypesSource from './meshy-types.ts?raw';
 import tauriSource from './tauri.ts?raw';
 
@@ -219,9 +221,17 @@ describe('ADR-0015 wire-name parity (TaskType/ArtifactRole are IPC surface)', ()
     const pollingSource = frontendModules['../hooks/useActiveTaskPolling.ts'];
     expect(useMeshyApiSource).toBeDefined();
     expect(useMeshyApiSource).not.toMatch(/endpoint:/);
+    expect(pollingSource).toBeDefined();
     expect(pollingSource).not.toMatch(/endpoint:/);
-    // ...and the commands dispatch on taskType.
-    expect(pollingSource).toContain("invoke<TaskSnapshot>('poll_task'");
+  });
+
+  it('the task hook leaves polling, saving and downloading to the Rust tracker (ADR-0026)', () => {
+    // Defect class prevented: two trackers. If the webview polled, saved or
+    // downloaded again, every finished task would be saved twice and its
+    // files fetched twice — and the app would once more depend on a window.
+    const pollingSource = frontendModules['../hooks/useActiveTaskPolling.ts'] ?? '';
+    const invoked = [...pollingSource.matchAll(DIRECT_INVOKE)].map((match) => match[1]).sort();
+    expect(invoked).toEqual(['list_tracked_tasks', 'set_setting', 'set_setting', 'stream_task']);
     expect(tauriSource).toBeDefined();
   });
 });
@@ -404,7 +414,6 @@ interface ParityPair {
   tsType: string;
 }
 
-const useActiveTaskPollingSource = frontendModules['../hooks/useActiveTaskPolling.ts'] ?? '';
 const useRecoverySource = frontendModules['../hooks/useRecovery.ts'] ?? '';
 
 /**
@@ -476,9 +485,25 @@ const PAYLOAD_PAIRS: ParityPair[] = [
     rustFile: 'src-tauri/src/commands/assets.rs',
     rustSource: commandsAssetsSource,
     rustStruct: 'SaveCompletedTaskArgs',
-    tsFile: 'src/hooks/useActiveTaskPolling.ts',
-    tsSource: useActiveTaskPollingSource,
+    tsFile: 'src/lib/meshy-types.ts',
+    tsSource: meshyTypesSource,
     tsType: 'SaveCompletedTaskArgs',
+  },
+  {
+    rustFile: 'src-tauri/src/storage/tracking.rs',
+    rustSource: storageTrackingSource,
+    rustStruct: 'TrackedTaskView',
+    tsFile: 'src/lib/meshy-types.ts',
+    tsSource: meshyTypesSource,
+    tsType: 'TrackedTask',
+  },
+  {
+    rustFile: 'src-tauri/src/commands/events.rs',
+    rustSource: commandsEventsSource,
+    rustStruct: 'TaskSettledPayload',
+    tsFile: 'src/lib/tauri.ts',
+    tsSource: tauriSource,
+    tsType: 'TaskSettledPayload',
   },
   {
     // Typed in its own hook rather than meshy-types.ts (a CTR-01 filing
@@ -540,10 +565,12 @@ describe('payload field parity (Rust serde structs vs hand-mirrored TypeScript)'
       'AssetPage',
       'SaveCompletedTaskArgs',
       'RecoveryStatus',
+      'TrackedTaskView',
+      'TaskSettledPayload',
     ]) {
       expect(covered, `${required} lost its parity pair`).toContain(required);
     }
-    expect(PAYLOAD_PAIRS.length).toBeGreaterThanOrEqual(9);
+    expect(PAYLOAD_PAIRS.length).toBeGreaterThanOrEqual(11);
   });
 });
 
@@ -673,6 +700,18 @@ describe('IPC event contract (IPC-07)', () => {
       tsNames,
       `AppEventName drifted from src-tauri/src/commands/events.rs. Rust: ${rustNames.join(', ') || '(none)'} — TypeScript: ${tsNames.join(', ') || '(none)'}`,
     ).toEqual(rustNames);
+  });
+
+  it('SettleOutcome lists exactly the Rust outcomes', () => {
+    // `SettleOutcome` serializes with rename_all = "camelCase", so the wire
+    // values are the variant identifiers with a lowercase first letter.
+    const body = extractRustEnumBody(commandsEventsSource, 'SettleOutcome');
+    const variants = [...body.matchAll(/^\s{4}([A-Z][A-Za-z]*),/gm)].map((m) => m[1] as string);
+    assertSetEquality(
+      new Set(variants.map((name) => name.charAt(0).toLowerCase() + name.slice(1))),
+      extractTsUnion(tauriSource, 'SettleOutcome'),
+      'SettleOutcome',
+    );
   });
 
   it('AppEventPayloads types every event a listener can subscribe to', () => {

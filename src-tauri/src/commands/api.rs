@@ -64,7 +64,7 @@ fn snapshot_error() -> String {
 /// Fail-closed: an unknown value returns `INVALID_INPUT` before any
 /// provider/network call (IPC-04, VAL-01). This replaces
 /// `endpoint_to_task_type` and its silent `TextTo3dPreview` fallback.
-fn parse_task_type_wire(wire: &str) -> Result<TaskType, String> {
+pub(crate) fn parse_task_type_wire(wire: &str) -> Result<TaskType, String> {
     let quoted = serde_json::to_string(wire)
         .map_err(|_| error_json("INVALID_INPUT", "Invalid task type."))?;
     serde_json::from_str::<TaskType>(&quoted)
@@ -127,6 +127,15 @@ pub(crate) async fn create_task_inner(
     let _ = state
         .database
         .ensure_task_stub(&response.result, &task_type_name);
+    // ADR-0026: from here the Rust tracker owns the task. The row is what a
+    // restart resumes from, so a failure to write it is logged, not ignored.
+    if state
+        .database
+        .track_task(&response.result, &task_type_name)
+        .is_err()
+    {
+        log::error!("TASK_TRACKING_INSERT_FAILED");
+    }
     // TASK-0024: the create call's HTTP envelope now reaches the two audit
     // columns that existed but were never written. CREATE only — see
     // `Database::log_task_create` for the recorded scope limits.
@@ -138,6 +147,42 @@ pub(crate) async fn create_task_inner(
         &response.response_body,
     );
     serialize_response(response)
+}
+
+/// Why a poll produced no snapshot. Typed (not an IPC error string) so the
+/// task tracker can decide whether and when to try again (ADR-0026).
+#[derive(Debug)]
+pub(crate) enum PollFailure {
+    /// The provider call failed.
+    Provider(ProviderError),
+    /// The provider answered, but the payload could not be normalized.
+    Snapshot,
+}
+
+/// Fetch a task, normalize it and persist the normalized status.
+///
+/// The single poll implementation, shared by the `poll_task` command and the
+/// task tracker. Callers validate the task reference first.
+pub(crate) async fn poll_and_persist(
+    state: &AppState,
+    provider: &dyn TaskProvider,
+    task_type: &TaskType,
+    task_id: &str,
+) -> Result<TaskSnapshot, PollFailure> {
+    let raw = provider
+        .get_task(task_type, task_id)
+        .await
+        .map_err(PollFailure::Provider)?;
+    let snapshot = provider
+        .snapshot(task_type, &raw)
+        .map_err(|_| PollFailure::Snapshot)?;
+    // The snapshot is the IPC contract (ADR-0015 TPC-02): returned typed, and
+    // serialized once here for the persisted row so storage keeps the same
+    // camelCase vocabulary the frontend receives.
+    if let Ok(value) = serde_json::to_value(&snapshot) {
+        let _ = state.database.update_task_status(task_id, &value);
+    }
+    Ok(snapshot)
 }
 
 /// Poll a task by task type + task_id.
@@ -158,19 +203,12 @@ pub(crate) async fn poll_task_inner(
     let endpoint = provider.endpoint_for(task_type);
     validate_task_reference(endpoint, task_id)
         .map_err(|message| error_json("INVALID_INPUT", message))?;
-    let raw = provider
-        .get_task(task_type, task_id)
+    poll_and_persist(state, provider.as_ref(), task_type, task_id)
         .await
-        .map_err(|e| error_json_from_provider_error(&e))?;
-    let snapshot = provider
-        .snapshot(task_type, &raw)
-        .map_err(|_| snapshot_error())?;
-    // The snapshot is the IPC contract (ADR-0015 TPC-02): returned typed, and
-    // serialized once here for the persisted row so storage keeps the same
-    // camelCase vocabulary the frontend receives.
-    let value = serialize_response(&snapshot)?;
-    let _ = state.database.update_task_status(task_id, &value);
-    Ok(snapshot)
+        .map_err(|failure| match failure {
+            PollFailure::Provider(error) => error_json_from_provider_error(&error),
+            PollFailure::Snapshot => snapshot_error(),
+        })
 }
 
 /// Delete a task by task type + task_id.
@@ -189,6 +227,8 @@ pub(crate) async fn delete_task_inner(
         .cancel_task(task_type, task_id)
         .await
         .map_err(|e| error_json_from_provider_error(&e))?;
+    // ADR-0026: the provider no longer has this task, so stop following it.
+    let _ = state.database.cancel_tracked_task(task_id);
     Ok(())
 }
 
@@ -214,6 +254,7 @@ const CORRUPT_DOWNLOAD_MESSAGE: &str =
 /// as it was. The message never names the signed URL (IPC-06).
 async fn download_verified(
     provider: &dyn TaskProvider,
+    permits: &tokio::sync::Semaphore,
     url: &str,
     dest: &std::path::Path,
     expected: ExpectedContent,
@@ -226,7 +267,16 @@ async fn download_verified(
         .ok_or_else(filesystem_error)?;
     let partial = dest.with_file_name(format!("{file_name}.part"));
 
-    if let Err(error) = provider.download_file(url, &partial).await {
+    // BPR-07: the permit covers the transfer only, so verification and the
+    // rename never hold a download slot.
+    let transfer = {
+        let _permit = permits
+            .acquire()
+            .await
+            .map_err(|_| error_json("INTERNAL_ERROR", "Internal error."))?;
+        provider.download_file(url, &partial).await
+    };
+    if let Err(error) = transfer {
         let _ = std::fs::remove_file(&partial);
         return Err(error_json_from_provider_error(&error));
     }
@@ -317,6 +367,7 @@ pub(crate) async fn download_asset_inner(
         let dest = asset_dir.join(filename);
         download_verified(
             provider.as_ref(),
+            &state.download_permits,
             url,
             &dest,
             ExpectedContent::Artifact(*format),
@@ -333,6 +384,7 @@ pub(crate) async fn download_asset_inner(
         let dest = asset_dir.join("thumbnail.png");
         download_verified(
             provider.as_ref(),
+            &state.download_permits,
             url,
             &dest,
             ExpectedContent::AuxiliaryImage,
@@ -367,6 +419,7 @@ pub(crate) async fn download_asset_inner(
                             let dest = tex_dir.join(&filename);
                             download_verified(
                                 provider.as_ref(),
+                                &state.download_permits,
                                 url,
                                 &dest,
                                 ExpectedContent::AuxiliaryImage,
@@ -499,10 +552,17 @@ pub(crate) async fn cache_animation_preview_inner(
         return Ok(dest.to_string_lossy().into_owned());
     }
 
-    provider
-        .download_file(preview_url, &dest)
-        .await
-        .map_err(|e| error_json_from_provider_error(&e))?;
+    {
+        let _permit = state
+            .download_permits
+            .acquire()
+            .await
+            .map_err(|_| error_json("INTERNAL_ERROR", "Internal error."))?;
+        provider
+            .download_file(preview_url, &dest)
+            .await
+            .map_err(|e| error_json_from_provider_error(&e))?;
+    }
 
     Ok(dest.to_string_lossy().into_owned())
 }

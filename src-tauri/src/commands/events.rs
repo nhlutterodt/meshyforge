@@ -37,6 +37,35 @@ pub struct TaskCompletePayload {
     pub status: String,
 }
 
+/// Fired once when the task tracker has finished its own work for a task
+/// (ADR-0026): the asset is saved and, when enabled, downloaded — or the
+/// tracker has given up. `task-complete` says what the provider reported;
+/// this says what the library now holds.
+pub const TASK_SETTLED: &str = "task-settled";
+
+/// How the tracker's work for a task ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SettleOutcome {
+    /// Saved to the library; files stay remote (auto-download is off, or the
+    /// task produced no files).
+    Saved,
+    /// Saved and every file downloaded.
+    Downloaded,
+    /// Saved, but the download was given up. A manual download can still work.
+    DownloadFailed,
+    /// The provider no longer has the task; nothing could be saved.
+    Lost,
+}
+
+/// Payload of [`TASK_SETTLED`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskSettledPayload {
+    pub task_id: String,
+    pub outcome: SettleOutcome,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -47,6 +76,25 @@ mod tests {
         // the same commit; the guardrail test pins this set to the TS union.
         assert_eq!(TASK_PROGRESS, "task-progress");
         assert_eq!(TASK_COMPLETE, "task-complete");
+        assert_eq!(TASK_SETTLED, "task-settled");
+    }
+
+    #[test]
+    fn task_settled_payload_serializes_camel_case() {
+        let payload = TaskSettledPayload {
+            task_id: "task-1".to_string(),
+            outcome: SettleOutcome::DownloadFailed,
+        };
+        let value = serde_json::to_value(&payload).unwrap();
+        assert_eq!(value["taskId"], "task-1");
+        assert_eq!(value["outcome"], "downloadFailed");
+        for (outcome, wire) in [
+            (SettleOutcome::Saved, "saved"),
+            (SettleOutcome::Downloaded, "downloaded"),
+            (SettleOutcome::Lost, "lost"),
+        ] {
+            assert_eq!(serde_json::to_value(outcome).unwrap(), wire);
+        }
     }
 
     #[test]

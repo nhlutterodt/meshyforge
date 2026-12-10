@@ -13,9 +13,10 @@ export function TaskMonitor() {
   const activeTasks = useTaskStore((s) => s.activeTasks);
   const clearCompleted = useTaskStore((s) => s.clearCompleted);
 
-  // WU-G: task tracking (poll/stream transport) is mounted ONCE globally in
-  // `Routes` — mounting `useActiveTaskPolling` here too would double every
-  // stream_task invocation and poll loop whenever the tasks view is open.
+  // The task hook is mounted ONCE globally in `Routes` — mounting
+  // `useActiveTaskPolling` here too would double every event listener and
+  // stream_task invocation whenever the tasks view is open. Tracking itself
+  // runs in Rust (ADR-0026).
 
   const tasks = Array.from(activeTasks.values());
   const activeCount = tasks.filter(

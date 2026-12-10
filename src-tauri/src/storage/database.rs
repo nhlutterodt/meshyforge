@@ -23,6 +23,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
         5,
         include_str!("../../migrations/005_asset_conversions.sql"),
     ),
+    (6, include_str!("../../migrations/006_task_tracking.sql")),
 ];
 
 /// Highest applied migration version; a missing `schema_version` table counts
@@ -2451,11 +2452,22 @@ mod tests {
     fn latest_migration_is_registered_and_applied() {
         let db = Database::open_in_memory().unwrap();
         let conn = db.conn.lock().unwrap();
-        assert_eq!(latest_schema_version(), 5);
+        assert_eq!(latest_schema_version(), 6);
         let version: i64 = conn
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 5, "the latest migration must be recorded");
+        assert_eq!(version, 6, "the latest migration must be recorded");
+
+        // 006: the tracking ledger and the index the tracker's due-query uses.
+        let tracking_index: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_index_list('task_tracking')
+                 WHERE name = 'idx_task_tracking_due'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tracking_index, 1, "migration 006 must create its due index");
 
         // 005: the conversion ledger and its exclusion index must exist, and
         // the index must be the PARTIAL unique one (a plain unique index would

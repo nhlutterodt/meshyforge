@@ -1082,6 +1082,11 @@ export function usePollTask(taskId: string | null, endpoint: string) {
 
 ### 8.4 Store-to-Component Data Flow
 
+Generation tasks are not followed from components (ADR-0026). The Rust tracker
+polls, saves and downloads them; `useActiveTaskPolling`, mounted once in
+`Routes`, only mirrors it into the UI and must not invoke `poll_task`,
+`save_completed_task` or `download_asset`.
+
 ```
 User clicks "Generate"
     │
@@ -1110,41 +1115,25 @@ TextTo3DPanel (Feature component)
     │   TaskMonitor (Composite component) re-renders
     │   because it subscribes to useTaskStore
     │
-    ├── calls usePollTask("task-123", "/v2/text-to-3d")
-    │       │
-    │       ▼
-    │   lib/tauri.ts: invoke<TaskSnapshot>('poll_task', { taskType, taskId })
-    │       │
-    │       ▼
-    │   Tauri IPC → Rust command → MeshyClient → reqwest GET
-    │       │
-    │       ▼
-    │   Response: TaskSnapshot { status: "SUCCEEDED", artifacts: [...] }
-    │       │
-    │       ▼
-    │   usePollTask's refetchInterval returns false (terminal status)
-    │       │
-    │       ▼
-    │   Component reads query.data, calls useDownloadAsset().mutate()
-    │       │
-    │       ▼
-    │   lib/tauri.ts: invoke('download_asset', { taskId, artifacts, ... })
-    │       │
-    │       ▼
-    │   Tauri IPC → Rust command → reqwest download → save to disk
-    │       │
-    │       ▼
-    │   Response: { filePaths: { glb: "/path/...", "armature.fbx": ... }, thumbnailPath: "..." }
-    │       │
-    │       ▼
-    │   TanStack Query mutation onSuccess:
-    │     - qc.invalidateQueries(['assets'])
-    │     - useTaskStore.getState().updateTask("task-123", { status: "SUCCEEDED" })
-    │       │
-    │       ▼
-    │   AssetGrid re-renders (subscribes to useAssets query)
-    │   TaskMonitor updates (subscribes to useTaskStore)
-    │   Toast appears (Sonner)
+    └── Rust tracker (no component involved)
+            │
+            ▼
+        task_tracking row, written when the task was created
+            │
+            ▼
+        Poll pass → emits 'task-progress' (TaskSnapshot)
+            │         useActiveTaskPolling → useTaskStore.updateTask()
+            │         TaskMonitor re-renders
+            ▼
+        SUCCEEDED → tracker saves the asset, emits 'task-complete'
+            │
+            ▼
+        Download pass → files saved to disk, emits 'task-settled'
+            │
+            ▼
+        useActiveTaskPolling invalidates the asset queries
+          - AssetGrid re-renders (subscribes to useAssets query)
+          - Toast appears (Sonner)
 ```
 
 ---
@@ -1965,7 +1954,7 @@ All technical debt must be tracked in a dedicated section of the project's GitHu
 | **TD-05** | Linux keychain fallback | If no secret service daemon is running, API key is stored in a file with 0600 permissions. Less secure than keychain. | Key exposed to processes running as the same user | S | Phase 1 |
 | **TD-06** | No batch generation queue | Multiple prompts/images cannot be queued in a single batch. Each generation is manual. | Power users must generate one at a time | M | Post-MVP |
 | **TD-07** | SSE streaming is opt-in | Default is polling (5s interval). SSE is more efficient but adds complexity. | Slightly higher API request count with polling | S | Phase 3 |
-| **TD-08** | Raw provider JSON crosses IPC — **largely resolved** (2026-11-08, ADR-0015 steps 1–3): `poll_task`/`task-progress` return the normalized `TaskSnapshot`; `endpoint_to_task_type` and its fallback are deleted; role-tagged artifacts replace `flattenResultUrls`. REMAINING: `providerPayload` is still read for `prompt`/`texture_urls` by `useActiveTaskPolling` and `PrintabilityReportCard` — retired by ADR-0015 step 4 (TPC-06) | Residual: two response vocabularies until step 4 | M | Post-1.1.0 (step 4) |
+| **TD-08** | Raw provider JSON crosses IPC — **largely resolved** (2026-11-08, ADR-0015 steps 1–3): `poll_task`/`task-progress` return the normalized `TaskSnapshot`; `endpoint_to_task_type` and its fallback are deleted; role-tagged artifacts replace `flattenResultUrls`. REMAINING: `providerPayload` is still read for `prompt`/`texture_urls` by `tracker.rs` (moved from the frontend by ADR-0026) and by `PrintabilityReportCard` — retired by ADR-0015 step 4 (TPC-06) | Residual: two response vocabularies until step 4 | M | Post-1.1.0 (step 4) |
 
 ### 17.3 Debt Management Rules
 

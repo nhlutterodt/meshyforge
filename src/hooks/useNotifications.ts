@@ -3,11 +3,15 @@
 
 import { onEvent } from '@lib/tauri';
 import { useSettingsStore } from '@stores/settingsStore';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
 export function useNotifications() {
   const notifyOnTaskComplete = useSettingsStore((s) => s.notifyOnTaskComplete);
+  // ADR-0026: `task-complete` can arrive twice for one task — once from the
+  // Rust tracker and once from an open `stream_task`. Announce each
+  // task/status pair once.
+  const announced = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!notifyOnTaskComplete) {
@@ -18,6 +22,10 @@ export function useNotifications() {
 
     async function setup() {
       unlisten = await onEvent('task-complete', (data) => {
+        const key = `${data.taskId}:${data.status}`;
+        if (announced.current.has(key)) return;
+        announced.current.add(key);
+
         // Show OS notification
         const isNotificationSupported = typeof window !== 'undefined' && 'Notification' in window;
         if (isNotificationSupported && Notification.permission === 'granted') {

@@ -11,6 +11,7 @@ pub mod meshy;
 pub mod provider;
 pub mod security;
 pub mod storage;
+pub mod tracker;
 
 use app_state::AppState;
 use commands::recovery::{RecoveryStatus, RecoveryUiState};
@@ -35,6 +36,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
             let state = AppState::new(data_dir)?;
             app.manage(state);
+            // ADR-0026: follow every unfinished task from Rust, including the
+            // ones an earlier session left running.
+            tracker::spawn(app.handle());
 
             Ok(())
         });
@@ -107,6 +111,8 @@ pub fn add_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bui
         commands::api::stream_task,
         commands::api::delete_task,
         commands::api::download_asset,
+        // ─── Task tracking (ADR-0026) ────────────────────
+        commands::tracking::list_tracked_tasks,
     ])
 }
 

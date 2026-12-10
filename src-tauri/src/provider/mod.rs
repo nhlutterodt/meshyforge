@@ -7,6 +7,7 @@
 // Source: ADR-0004, docs/refactoring/provider-abstraction.md
 
 pub mod error;
+pub mod retry;
 pub mod types;
 
 pub mod meshy;

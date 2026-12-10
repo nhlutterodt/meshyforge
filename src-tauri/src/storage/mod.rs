@@ -3,6 +3,7 @@ pub mod conversions;
 pub mod database;
 pub mod recovery;
 pub mod recovery_protocol;
+pub mod tracking;
 
 pub use database::Database;
 pub use recovery::RecoveryManager;

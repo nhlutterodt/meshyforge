@@ -16,11 +16,12 @@ ADR-0013.
 ## [Unreleased]
 
 Planned as **1.1.0** under ADR-0013. MINOR triggers: migrations
-`002_persistence_integrity.sql` and `005_asset_conversions.sql`, new capabilities (below), and a new allowed
+`002_persistence_integrity.sql`, `005_asset_conversions.sql` and `006_task_tracking.sql`, new capabilities (below), and a new allowed
 image origin (see Security).
 
 ### Added
 
+- **Tasks are finished even if you close the app** (ADR-0026): a generation task is now followed from the Rust backend and recorded in the database (migration `006_task_tracking.sql`). A task still running when you quit is picked up on the next start, saved, and downloaded. Temporary failures (rate limits, server errors, no network, a missing key or no credits) are retried for up to 7 days; creating a task is never retried automatically, so nothing is charged twice. Nothing runs while the app is closed. At most three downloads run at once. New command `list_tracked_tasks`; new event `task-settled`
 - **Convert between 3D formats on your own machine** (ADR-0025): a model that was not generated as GLB, OBJ or STL can now be converted from one of those formats to another locally — free, offline, and without a Meshy credit. The Export dialog offers "Convert Locally & Export" beside the existing paid "Generate & Export". Local conversion carries **geometry only**: materials, textures, rigs and animations are not carried over, and the dialog says so before and lists what was dropped after. Coordinates are carried through unchanged (no axis or unit conversion). The original file is never modified; the converted file is written to a temporary file, re-read and verified, and only then saved. FBX, USDZ and 3MF still use the Meshy Convert task
 - **Conversion ledger and crash recovery** (ADR-0025): migration `005_asset_conversions.sql` records every local conversion attempt with its outcome and the SHA-256 of its input and output. Only one conversion of an asset to a given format can run at a time. A conversion interrupted by a crash is marked `interrupted` on the next start and its temporary file is removed. A converted file that no longer matches its recorded digest is detected and rebuilt — conversion is deterministic, so it is rebuilt to the same bytes. New commands: `get_format_catalog`, `convert_asset_local`, `list_asset_conversions`, `verify_asset_files`
 - **Format registry** (ADR-0025): `src-tauri/src/formats.rs` is now the single definition of every image and 3D format the app handles — key, extensions, MIME type, conversion capability and a content check. `verify_asset_files` reports whether each file an asset owns is intact, missing, or not the format it claims to be

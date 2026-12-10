@@ -31,7 +31,14 @@ pub struct AppState {
     /// The keychain backend used by the keychain commands (ADR-0016).
     /// `RealKeychain` in production; tests inject `InMemoryKeychain`.
     pub keychain: Arc<dyn Keychain>,
+    /// BPR-07: at most `MAX_CONCURRENT_DOWNLOADS` file transfers at a time,
+    /// shared by every download path (manual download, the task tracker and
+    /// preview caching). A permit is held for the transfer only.
+    pub download_permits: Arc<tokio::sync::Semaphore>,
 }
+
+/// BPR-07 (CSD §13): the download concurrency limit.
+pub const MAX_CONCURRENT_DOWNLOADS: usize = 3;
 
 /// ADR-0008 / finding I1: snapshot an existing database into the recovery
 /// backups directory before pending migrations rewrite it. Fail-open: any
@@ -123,6 +130,7 @@ impl AppState {
             database,
             data_dir,
             keychain,
+            download_permits: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_DOWNLOADS)),
         })
     }
 

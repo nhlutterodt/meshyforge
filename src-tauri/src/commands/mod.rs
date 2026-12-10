@@ -7,4 +7,5 @@ pub mod events;
 pub mod keychain;
 pub mod recovery;
 pub mod settings;
+pub mod tracking;
 pub(crate) mod validation;

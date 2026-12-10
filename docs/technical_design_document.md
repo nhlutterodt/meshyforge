@@ -1829,13 +1829,26 @@ Frontend Error Display
 | 404 Not Found | No | Show error; task may have been deleted |
 | Network error (DNS, connection refused) | Yes | Retry after 5s (max 3 retries) |
 
+**Task tracking (ADR-0026).** The Rust task tracker (`src-tauri/src/tracker.rs`,
+classification in `provider/retry.rs`) uses the delays above, with these
+differences:
+
+- Transient failures (429, 5xx, timeout, network, and a blocked account:
+  401/402/403 or no API key, re-checked every 60 s) are retried until the task is
+  7 days old, not a fixed number of times. The task is already paid for.
+- A 404 ends tracking after three consecutive answers; any other failure that is
+  not transient ends it after five.
+- Task *creation* is never retried automatically. It is not idempotent and it
+  charges credits.
+- `Retry-After` is not read.
+
 ---
 
 ## 13. Performance Considerations
 
 | Area | Strategy |
 |---|---|
-| **Polling efficiency** | Default to polling (5s interval). SSE streaming is opt-in per task (persistent connection). Only active tasks poll; completed tasks stop. |
+| **Polling efficiency** | The Rust task tracker polls unfinished tasks from a SQLite ledger (5s default, 1–60s), so tracking survives a restart (ADR-0026). Finished tasks stop. SSE streaming is opt-in and adds progress display only. |
 | **Thumbnail loading** | Thumbnails are stored locally after first download. Subsequent gallery loads read from disk, not the network. |
 | **3D preview** | Only the selected asset loads a 3D viewer. Gallery cards use 2D thumbnail PNGs. |
 | **SQLite queries** | Indexed by `status`, `meshy_type`, `created_at`, `favorite`. Gallery query is a single `SELECT * ORDER BY created_at DESC`. |

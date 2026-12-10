@@ -353,6 +353,42 @@ export interface BalanceResponse {
 // The former `endpoint` field is removed: the frontend no longer keeps a copy
 // of provider endpoint paths — `provider::meshy::ENDPOINT_MAP` is the only
 // endpoint table.
+// ─── Task tracking (ADR-0026) ─────────────────────────────────
+//
+// A task the Rust tracker is still following, as `list_tracked_tasks` returns
+// it. Mirrors `storage::tracking::TrackedTaskView`. `state` is the tracker's
+// own ledger state; `status` and `progress` are the asset row's, i.e. the last
+// provider status the tracker persisted.
+export interface TrackedTask {
+  taskId: string;
+  taskType: string;
+  state: string;
+  status: TaskStatus;
+  progress: number;
+  createdAt: number;
+}
+
+// Arguments of the `save_completed_task` command. Mirrors Rust
+// `commands::assets::SaveCompletedTaskArgs` (camelCase serde). Since ADR-0026
+// the Rust tracker saves finished tasks itself, so the frontend no longer
+// calls the command; the mirror stays while the command stays registered, and
+// the guardrail test keeps the two in step.
+export interface SaveCompletedTaskArgs {
+  taskId: string;
+  taskType: string;
+  prompt: string | null;
+  aiModel: null;
+  status: string;
+  progress: number;
+  consumedCredits: number;
+  thumbnailUrl: string | null;
+  artifacts: TaskArtifact[];
+  textureUrls: Array<Record<string, string | null>> | null;
+  createdAt: number;
+  startedAt: number;
+  finishedAt: number;
+}
+
 export interface ActiveTask {
   taskId: string;
   taskType: string;

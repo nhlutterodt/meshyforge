@@ -389,13 +389,13 @@ MeshyForge targets **WCAG 2.1 Level AA** conformance. Every guardrail in this se
 | Rule ID | Rule | Category | Enforcement |
 |---|---|---|---|
 | **DAT-01** | Gallery assets are loaded in pages of 50 (TDD §16.1 `gallery_page_size`). The query key includes the page number. Infinite scroll or "Load More" button triggers the next page. | [PERF] | TanStack Query `useInfiniteQuery` |
-| **DAT-02** | Task polling stops immediately when the task reaches a terminal status (`SUCCEEDED`, `FAILED`, `CANCELED`). The `refetchInterval` function returns `false` for terminal statuses. | [PERF] | TanStack Query `refetchInterval` callback |
-| **DAT-03** | Only active (non-terminal) tasks are polled. Completed tasks are read from SQLite and do not trigger HTTP requests. | [PERF] | Zustand `taskStore` tracks active task IDs; only those IDs are passed to `usePollTask` |
+| **DAT-02** | Task polling stops immediately when the task reaches a terminal status (`SUCCEEDED`, `FAILED`, `CANCELED`). | [PERF] | Rust task tracker moves the ledger row out of `tracking` (ADR-0026) |
+| **DAT-03** | Only active (non-terminal) tasks are polled. Completed tasks are read from SQLite and do not trigger HTTP requests. The frontend never polls to track a task; it mirrors the tracker's events, including for tasks started in an earlier session. | [PERF] | `task_tracking` ledger; `ipc-contract.guardrail.test.ts` |
 | **DAT-04** | Credit balance refetches every 60 seconds and on window focus. No more frequent. | [PERF] | TanStack Query `refetchInterval: 60000` |
 | **DAT-05** | Thumbnails are loaded from the local filesystem via Tauri's `asset://` protocol, not from Meshy's signed URLs. Once an asset is downloaded, its thumbnail is permanently local. | [PERF] | `convertFileSrc()` in `src/lib/tauri.ts` |
 | **DAT-06** | The animation library JSON is fetched once and cached indefinitely. It changes rarely. Store in TanStack Query with `staleTime: Infinity`. | [PERF] | TanStack Query `staleTime` |
 | **DAT-07** | No TanStack Query may have `retry: 3` or higher. Max 1 retry for queries, 0 for mutations. Meshy API rate limits (429) should not be retried aggressively. | [PERF] | QueryClient default config |
-| **DAT-08** | SSE streaming is opt-in per task, not default. Polling is the default mechanism. SSE is only used when the user explicitly enables it in settings (`use_sse_streaming: true`). | [PERF] | Zustand `settingsStore` |
+| **DAT-08** | SSE streaming is opt-in per task, not default. Polling is the default mechanism. SSE is only used when the user explicitly enables it in settings (`use_sse_streaming: true`), and it only updates displayed progress: the tracker keeps polling and alone saves and downloads (ADR-0026). | [PERF] | Zustand `settingsStore` |
 
 ### 6.3 Bundle Size Performance
 
@@ -648,6 +648,8 @@ Component: displays error via Toast (Sonner)
 | Search | Type in search bar | Debounced 300ms, queries SQLite via `search_assets` |
 
 ### 8.4 Task Monitor Interaction
+
+The monitor also lists unfinished tasks from earlier sessions (ADR-0026).
 
 | Action | Trigger | Result |
 |---|---|---|

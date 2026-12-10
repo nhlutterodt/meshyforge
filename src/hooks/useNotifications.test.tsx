@@ -112,4 +112,23 @@ describe('useNotifications', () => {
     unmount();
     expect(unlisten).toHaveBeenCalled();
   });
+  // ADR-0026: the Rust tracker and an open stream_task can both report the
+  // same final status. The user must hear about it once.
+  it('announces a task that is reported complete twice only once', async () => {
+    // biome-ignore lint/suspicious/noExplicitAny: mock type flexibility
+    let eventHandler: ((data: any) => void) | undefined;
+    // biome-ignore lint/suspicious/noExplicitAny: mock type flexibility
+    vi.mocked(onEvent).mockImplementation(async (_event: any, handler: any) => {
+      eventHandler = handler;
+      return vi.fn();
+    });
+    renderHook(() => useNotifications());
+    await vi.waitFor(() => expect(eventHandler).toBeDefined());
+
+    eventHandler?.({ taskId: 'task-1', status: 'SUCCEEDED' });
+    eventHandler?.({ taskId: 'task-1', status: 'SUCCEEDED' });
+    eventHandler?.({ taskId: 'task-2', status: 'SUCCEEDED' });
+
+    expect(toast.success).toHaveBeenCalledTimes(2);
+  });
 });

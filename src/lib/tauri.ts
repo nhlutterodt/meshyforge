@@ -113,7 +113,9 @@ export type CommandName =
   | 'poll_task'
   | 'stream_task'
   | 'delete_task'
-  | 'download_asset';
+  | 'download_asset'
+  // ─── Task tracking (ADR-0026)
+  | 'list_tracked_tasks';
 
 // ─── Typed Invoke ────────────────────────────────────────────
 export async function invoke<T>(command: CommandName, args?: Record<string, unknown>): Promise<T> {
@@ -136,7 +138,7 @@ export async function invoke<T>(command: CommandName, args?: Record<string, unkn
 // the contract rather than from the call site.
 
 /** Every event a command emits. Mirrors `commands::events`' `&str` constants. */
-export type AppEventName = 'task-progress' | 'task-complete';
+export type AppEventName = 'task-progress' | 'task-complete' | 'task-settled';
 
 /** Payload of `task-complete`. Mirrors `commands::events::TaskCompletePayload`. */
 export interface TaskCompletePayload {
@@ -144,9 +146,20 @@ export interface TaskCompletePayload {
   status: string;
 }
 
+/** How the Rust tracker's work for a task ended (ADR-0026). Mirrors
+ * `commands::events::SettleOutcome` (camelCase serde). */
+export type SettleOutcome = 'saved' | 'downloaded' | 'downloadFailed' | 'lost';
+
+/** Payload of `task-settled`. Mirrors `commands::events::TaskSettledPayload`. */
+export interface TaskSettledPayload {
+  taskId: string;
+  outcome: SettleOutcome;
+}
+
 export interface AppEventPayloads {
   'task-progress': TaskSnapshot;
   'task-complete': TaskCompletePayload;
+  'task-settled': TaskSettledPayload;
 }
 
 // ─── Event Listener ──────────────────────────────────────────

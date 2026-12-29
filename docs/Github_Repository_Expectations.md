@@ -1105,12 +1105,12 @@ updates:
 |---|---|---|---|---|
 | `README.md` | Root | Project overview, setup, usage | ✅ | CSD DOC-07 |
 | `LICENSE` | Root | MIT license text | ✅ | REP-01 |
-| `docs/TDD.md` | `docs/` | Technical Design Document | ✅ | REP-06 |
-| `docs/TSS.md` | `docs/` | Tech Stack Specification | ✅ | REP-06 |
-| `docs/UI-UX-Guardrails.md` | `docs/` | UI/UX Guardrails and Build Document | ✅ | REP-06 |
-| `docs/CSD.md` | `docs/` | Coding Standards Document | ✅ | REP-06 |
-| `docs/FRD.md` | `docs/` | Feature Requirements Document | ✅ | REP-06 |
-| `docs/GREB.md` | `docs/` | GitHub Repository Expectations and Behaviors (this document) | ✅ | REP-06 |
+| `docs/technical_design_document.md` | `docs/` | Technical Design Document | ✅ | REP-06 |
+| `docs/technical_stack_documentation.md` | `docs/` | Tech Stack Specification | ✅ | REP-06 |
+| `docs/UI_UX_Documentation.md` | `docs/` | UI/UX Guardrails and Build Document | ✅ | REP-06 |
+| `docs/coding_standards.md` | `docs/` | Coding Standards Document | ✅ | REP-06 |
+| `docs/feature_requirements_documentation.md` | `docs/` | Feature Requirements Document | ✅ | REP-06 |
+| `docs/Github_Repository_Expectations.md` | `docs/` | GitHub Repository Expectations and Behaviors (this document) | ✅ | REP-06 |
 | `docs/CONTRIBUTING.md` | `docs/` | Contributor guide | ✅ | CSD DOC-08 |
 | `docs/CHANGELOG.md` | `docs/` | Release changelog | ✅ | CSD DOC-09 |
 | `docs/API_REFERENCE.md` | `docs/` | Meshy API endpoint summary | ✅ | TDD §17 |

@@ -1,0 +1,371 @@
+{
+  "version": "1.0.0",
+  "entries": [
+    {
+      "check": "DOC-REP-01",
+      "match": "docs/API_REFERENCE\\.md",
+      "reason": "File is genuinely absent from the repository. Needs an owner decision on code ownership, dependabot cadence and issue forms before it can be authored, so it is not invented here.",
+      "task": "TASK-0085"
+    },
+    {
+      "check": "DOC-REP-01",
+      "match": "\\.github/ISSUE_TEMPLATE/\\*\\.yml",
+      "reason": "File is genuinely absent from the repository. Needs an owner decision on code ownership, dependabot cadence and issue forms before it can be authored, so it is not invented here.",
+      "task": "TASK-0085"
+    },
+    {
+      "check": "DOC-REP-01",
+      "match": "\\.github/CODEOWNERS",
+      "reason": "File is genuinely absent from the repository. Needs an owner decision on code ownership, dependabot cadence and issue forms before it can be authored, so it is not invented here.",
+      "task": "TASK-0085"
+    },
+    {
+      "check": "DOC-REP-01",
+      "match": "\\.github/dependabot\\.yml",
+      "reason": "File is genuinely absent from the repository. Needs an owner decision on code ownership, dependabot cadence and issue forms before it can be authored, so it is not invented here.",
+      "task": "TASK-0085"
+    },
+    {
+      "check": "DOC-REP-06",
+      "match": "docs/coding_standards\\.md",
+      "reason": "Document exceeds the 2000-line limit. Splitting these four is a restructuring task with link and anchor consequences; frozen at today's line counts so any growth is caught.",
+      "task": "TASK-0086"
+    },
+    {
+      "check": "DOC-REP-06",
+      "match": "docs/feature_requirements_documentation\\.md",
+      "reason": "Document exceeds the 2000-line limit. Splitting these four is a restructuring task with link and anchor consequences; frozen at today's line counts so any growth is caught.",
+      "task": "TASK-0086"
+    },
+    {
+      "check": "DOC-REP-06",
+      "match": "docs/technical_design_document\\.md",
+      "reason": "Document exceeds the 2000-line limit. Splitting these four is a restructuring task with link and anchor consequences; frozen at today's line counts so any growth is caught.",
+      "task": "TASK-0086"
+    },
+    {
+      "check": "DOC-REP-06",
+      "match": "docs/technical_stack_documentation\\.md",
+      "reason": "Document exceeds the 2000-line limit. Splitting these four is a restructuring task with link and anchor consequences; frozen at today's line counts so any growth is caught.",
+      "task": "TASK-0086"
+    },
+    {
+      "check": "rule-ids",
+      "match": "VAL-07",
+      "reason": "Rule ID cited without a defining rule table. VAL-07 is the unratified proposal from ADR-0007 and ADR-0019 (owner decision O-4 in the synthesis); the remainder are defined-pending or a checker attribution artifact.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "rule-ids",
+      "match": "RST-DB-01",
+      "reason": "Rule ID cited without a defining rule table. VAL-07 is the unratified proposal from ADR-0007 and ADR-0019 (owner decision O-4 in the synthesis); the remainder are defined-pending or a checker attribution artifact.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "rule-ids",
+      "match": "SEC-10",
+      "reason": "Rule ID cited without a defining rule table. VAL-07 is the unratified proposal from ADR-0007 and ADR-0019 (owner decision O-4 in the synthesis); the remainder are defined-pending or a checker attribution artifact.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "rule-ids",
+      "match": "KEY-03-04",
+      "reason": "Rule ID cited without a defining rule table. VAL-07 is the unratified proposal from ADR-0007 and ADR-0019 (owner decision O-4 in the synthesis); the remainder are defined-pending or a checker attribution artifact.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "001_initial\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "002_persistence_integrity\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "003_paged_asset_ordering_index\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "004_legal_metadata\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "005_asset_conversions\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "006_task_tracking\\.sql",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "asset_conversions",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "migrations",
+      "match": "task_tracking",
+      "reason": "Migration or table not yet described in the TDD schema section. This is the doc-sync drift the feature-completeness audit recorded; the schema text must be written from the .sql files, not guessed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "cache_animation_preview",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "convert_asset_local",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "create_text_to_motion",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "delete_api_key",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "export_asset",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "get_all_tags",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "get_format_catalog",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "get_setting",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "get_storage_usage",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "list_asset_conversions",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "list_assets_page",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "list_tracked_tasks",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "recovery_status",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "request_recovery_restore",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "save_completed_task",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "search_assets_page",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "set_setting",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "task-complete",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "task-settled",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "update_asset_rights",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "commands",
+      "match": "verify_asset_files",
+      "reason": "Registered Tauri command not named in the design documents. Real doc-sync debt; each name must be placed in the correct section by hand rather than bulk-generated.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "assetQueryKeys",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useAllTags",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useAnimationPreview",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useConvertAssetLocal",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useExportAsset",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useFormatCatalog",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useKeyboardShortcuts",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useNotifications",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "usePromptPresets",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useReadImageFile",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useRecovery",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useUpdateAssetRights",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "hooks",
+      "match": "useViewportControls",
+      "reason": "Hook exists in src/hooks but is not described in hook_implementations.md. The three newest entries (useAssetConversions, useAssetIntegrity, useRevealAsset) retire when the asset-passport branches merge.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0016",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0017",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0018",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0019",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0020",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0021",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    },
+    {
+      "check": "changelog",
+      "match": "ADR-0022",
+      "reason": "Accepted ADR never mentioned in docs/CHANGELOG.md. Each entry needs the ADR's actual decision text, so it is scheduled rather than stubbed.",
+      "task": "TASK-0087"
+    }
+  ]
+}

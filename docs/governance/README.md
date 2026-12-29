@@ -54,7 +54,7 @@ why you can.
 
 Backlog items that need cross-doc or cross-code precedent grounding (the
 `model-routing.md` T2 row) follow five process rules recorded in
-[`grounding/2026-11-23-concept-11-legal-metadata-charter.md` §14](grounding/2026-11-23-concept-11-legal-metadata-charter.md#14-grounding-discipline--five-rules-earned-by-running-concepts-1215):
+[`grounding/2026-11-23-concept-11-legal-metadata-charter.md` §14](grounding/2026-11-23-concept-11-legal-metadata-charter.md#14-grounding-discipline--eight-rules-earned-by-running-the-programme):
 paste numbers from a command run in that task, run the reference implementation
 before declaring a rule unenforceable, execute any tool named as a solution or mark
 it `NOT RUN`, report write/survive/read as separate axes for any "can we carry X"

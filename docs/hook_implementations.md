@@ -906,6 +906,64 @@ export function useAnimationLibrary() {
 }
 ```
 
+### Asset Passport queries
+
+Added with the Asset Passport panel (ADR-0018 rights surface, ADR-0025 ledger and
+integrity). Both are per-asset reads keyed by `assetId`, so `enabled` guards the empty
+id rather than firing a command that cannot answer.
+
+```typescript
+// src/hooks/useAssetConversions.ts
+import { invoke } from '@lib/tauri';
+import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_GC_TIME_MS, DEFAULT_STALE_TIME_MS } from '@lib/constants';
+import type { ConversionRecord } from '@lib/meshy-types';
+
+export const assetConversionsKey = (assetId: string) =>
+  ['asset-conversions', assetId] as const;
+
+export function useAssetConversions(assetId: string) {
+  return useQuery({
+    queryKey: assetConversionsKey(assetId),
+    queryFn: async () => await invoke<ConversionRecord[]>('list_asset_conversions', { assetId }),
+    enabled: assetId !== '',
+    staleTime: DEFAULT_STALE_TIME_MS,
+    gcTime: DEFAULT_GC_TIME_MS,
+    retry: 1,
+  });
+}
+```
+
+```typescript
+// src/hooks/useAssetIntegrity.ts — hashes files, so it runs on demand only:
+// never on gallery load, and with no refetchInterval.
+export const assetIntegrityKey = (assetId: string) => ['asset-integrity', assetId] as const;
+
+export function useAssetIntegrity(assetId: string) {
+  return useQuery({
+    queryKey: assetIntegrityKey(assetId),
+    queryFn: async () => await invoke<AssetFileCheck[]>('verify_asset_files', { assetId }),
+    enabled: assetId !== '',
+    staleTime: DEFAULT_STALE_TIME_MS,
+    gcTime: DEFAULT_GC_TIME_MS,
+    retry: 1,
+  });
+}
+```
+
+`useConvertAssetLocal` invalidates **both** keys on success: the asset row's fields are
+patched (`assetQueryKeys.patchCachedAssets`, P-05), but the ledger and the on-disk file
+set each gained a row, which a patch cannot express. Neither key starts with `assets`, so
+neither invalidation refetches a gallery page.
+
+`src/hooks/useRevealAsset.ts` is a mutation wrapping `reveal_in_file_manager`. It takes an
+on-disk path, not a provider URL — the backend canonicalises against the data dir and
+refuses anything outside it — so the module also exports `pickRevealablePath(filePaths)`,
+which returns a local path (preferring the primary GLB) or `null`. The panel disables
+Reveal on `null` instead of surfacing an error the user cannot act on.
+
+---
+
 ---
 
 ## 4. Side-Effect / Listener Hooks

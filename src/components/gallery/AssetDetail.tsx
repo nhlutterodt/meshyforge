@@ -2,6 +2,7 @@
 // Source: FRD FR-GAL-10, CSD §5
 
 import { ExportDialog } from '@components/export/ExportDialog';
+import { AssetPassport } from '@components/gallery/AssetPassport';
 import { RightsEditor } from '@components/gallery/RightsEditor';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
@@ -20,6 +21,7 @@ import { Skeleton } from '@components/ui/skeleton';
 import { Textarea } from '@components/ui/textarea';
 import { useAssets } from '@hooks/useAssets';
 import { useDeleteAsset } from '@hooks/useDeleteAsset';
+import { pickRevealablePath, useRevealAsset } from '@hooks/useRevealAsset';
 import { useToggleFavorite } from '@hooks/useToggleFavorite';
 import { useUpdateNotes } from '@hooks/useUpdateNotes';
 import { useUpdateTags } from '@hooks/useUpdateTags';
@@ -71,6 +73,11 @@ export function AssetDetail({ assetId, onBack }: AssetDetailProps) {
   const updateNotes = useUpdateNotes();
   const toggleFavorite = useToggleFavorite();
   const deleteAsset = useDeleteAsset();
+  const reveal = useRevealAsset();
+
+  // Reveal needs a path that exists on this machine; provider URLs are rejected
+  // by the backend's canonicalisation guard, so an undownloaded asset has none.
+  const revealPath = asset ? pickRevealablePath(asset.filePaths) : null;
 
   const [tagInput, setTagInput] = useState('');
   const [notes, setNotes] = useState(asset?.notes ?? '');
@@ -239,6 +246,11 @@ export function AssetDetail({ assetId, onBack }: AssetDetailProps) {
 
           <Separator />
 
+          {/* Provenance, integrity and the conversion ledger (ADR-0018/-0025) */}
+          <AssetPassport asset={asset} />
+
+          <Separator />
+
           {/* Actions */}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => toggleFavorite.mutate(assetId)}>
@@ -247,7 +259,15 @@ export function AssetDetail({ assetId, onBack }: AssetDetailProps) {
             <Button variant="secondary" onClick={() => setIsExportOpen(true)}>
               Export
             </Button>
-            <Button variant="ghost">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const target = revealPath;
+                if (target) reveal.mutate(target);
+              }}
+              disabled={!revealPath || reveal.isPending}
+              title={revealPath ?? 'Download this asset to reveal it on disk'}
+            >
               <FolderOpen className="mr-1 h-4 w-4" />
               Reveal
             </Button>

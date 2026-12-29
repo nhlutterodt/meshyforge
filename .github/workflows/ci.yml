@@ -105,6 +105,24 @@ jobs:
       - name: Verify GREB §4.1 matches the tracked root
         run: node scripts/check-root-layout.mjs
 
+  # ─── Documentation Integrity Gate ────────────────────────
+  # GREB §14.3 (DOC-REP-01–10) states that the design documents are "kept in
+  # sync with the codebase". Before the 2026-12-12 audit nothing checked it, and
+  # the drift was measurable: two accepted ADRs landed with no doc-sync, six IPC
+  # names appeared in no design document, the TDD's schema section was four
+  # migrations behind, and every README documentation link pointed at the
+  # repository root. Same remedy as DEP-06 and GREB §4.1: make the rule a
+  # control. Reads the filesystem and git only, so it needs no `npm ci`.
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify the design documents match the repository
+        run: npm run docs:check
+
   # ─── Frontend Lint + Type Check ──────────────────────────
   frontend-checks:
     runs-on: ubuntu-latest

@@ -79,7 +79,19 @@ describe('useConvertAssetLocal', () => {
       'localConversion.stl': '/data/assets/a-1/converted_model.stl',
     });
     expect(cached[1]?.filePaths).toEqual({ glb: '/data/assets/a-2/model.glb' });
-    expect(invalidate).not.toHaveBeenCalled();
+    // P-05 is about the asset LIST family: invalidating ['assets'] would
+    // refetch every loaded page for a change to one row's fields. The passport
+    // keys are per-asset by construction, so refreshing them costs one small
+    // query each and is required — a completed conversion must appear in the
+    // ledger without a remount. Asserted positively so a future regression that
+    // drops either half fails loudly, rather than by banning all invalidation.
+    const invalidatedKeys = invalidate.mock.calls.map((c) => (c[0]?.queryKey ?? []) as unknown[]);
+    // TanStack matches a query key by prefix, so any call starting with 'assets'
+    // is the list family — this is exactly the semantics that made P-05 expensive.
+    const touchedAssetList = invalidatedKeys.some((key) => key[0] === 'assets');
+    expect(touchedAssetList).toBe(false);
+    expect(invalidatedKeys).toContainEqual(['asset-conversions', 'a-1']);
+    expect(invalidatedKeys).toContainEqual(['asset-integrity', 'a-1']);
   });
 
   it('surfaces the typed envelope and does not retry', async () => {

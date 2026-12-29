@@ -5,6 +5,8 @@ import type { LocalConversionResult } from '@lib/meshy-types';
 import { invoke } from '@lib/tauri';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchCachedAssets } from './assetQueryKeys';
+import { assetConversionsKey } from './useAssetConversions';
+import { assetIntegrityKey } from './useAssetIntegrity';
 
 export interface ConvertAssetLocalArgs {
   readonly assetId: string;
@@ -41,6 +43,13 @@ export function useConvertAssetLocal() {
         ...asset,
         filePaths: { ...asset.filePaths, [result.outputKey]: result.path },
       }));
+
+      // The asset row's fields changed, so it is patched — but the conversion
+      // LEDGER and the on-disk file set gained a new entry, which a patch cannot
+      // express. These two keys are per-asset (not prefix families), so
+      // invalidating them refetches exactly one asset's rows.
+      qc.invalidateQueries({ queryKey: assetConversionsKey(assetId) });
+      qc.invalidateQueries({ queryKey: assetIntegrityKey(assetId) });
     },
 
     retry: 0,

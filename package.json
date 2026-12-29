@@ -15,6 +15,8 @@
     "licenses:npm": "node scripts/check-npm-licenses.mjs",
     "deps:check": "node scripts/check-dependency-rules.mjs",
     "bundle:check": "node scripts/check-bundle-budget.mjs",
+    "docs:check": "node scripts/check-doc-integrity.mjs",
+    "docs:check:report": "node scripts/check-doc-integrity.mjs --report",
     "test": "vitest run",
     "test:guardrails": "vitest run src/lib/runtime-guardrails.test.ts",
     "test:watch": "vitest",

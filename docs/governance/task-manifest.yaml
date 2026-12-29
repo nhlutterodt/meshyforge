@@ -1482,6 +1482,82 @@ tasks:
       - "2026-12-28: PARTIAL CLOSURES for other tasks, deliberately not marked complete. CC-01 / T5-05 (Reveal button has no onClick, pass 1 + pass 3) is DONE here — verify before closing TASK-0076, whose context-menu half remains. ADR-0025 follow-ups 'UI surface for verify_asset_files and the conversion ledger' are DONE. CC-05 / T6-10 dead constants: DEFAULT_STALE_TIME_MS and DEFAULT_GC_TIME_MS now have production readers (the two new hooks), reducing the dead-export count from seven to five; ANIMATION_LIBRARY_URL and the three SIDEBAR_* remain unreferenced. TASK-0071 notifications and TASK-0081 verification residual are untouched."
       - "2026-12-28: HONEST LIMITS. Not run against a live Meshy account or a real filesystem — verify_asset_files and reveal_in_file_manager are exercised through mocked invoke, so end-to-end behaviour on a machine with actually-missing files is unverified. AboutPanel.tsx showed one transient failure in a full run that overlapped a second vitest process; it passes in isolation (2/2) and in a clean full run (542/542), so it is recorded as an unreproduced observation, not a confirmed flake. Coverage thresholds were not measured by a coverage run in this session."
 
+  - id: TASK-0085
+    title: "Author the four required files GREB 14.1 demands and the repository does not have"
+    status: pending
+    risk_level: 1
+    capability_tier: T1
+    owner: unassigned
+    created: "2026-12-28"
+    updated: "2026-12-28"
+    blocked_by: []
+    evidence_gate: "docs/API_REFERENCE.md exists and summarises the Meshy endpoints the client actually calls, cross-checked against ENDPOINT_MAP in src-tauri/src/provider/meshy.rs rather than against the docs; .github/ISSUE_TEMPLATE/ contains at least a bug and a feature form matching GREB 8.1; .github/CODEOWNERS lists real paths that exist; .github/dependabot.yml covers npm and cargo with a schedule the owner chose. The four entries in scripts/doc-integrity.allowlist.json with check DOC-REP-01 are deleted in the same commit that adds each file, and npm run docs:check still exits 0. No file is written before the owner decides code ownership and update cadence - those are policy, not drift."
+    adr_refs: []
+    notes:
+      - "2026-12-28: SPLIT DELIBERATELY. Creating CODEOWNERS means naming who owns what, and dependabot.yml means choosing an update cadence. Inventing either to turn a gate green would be the same failure as estimating a count: a plausible value with no source behind it. API_REFERENCE.md and the issue forms are factual documentation work and can proceed without a decision."
+      - "2026-12-28: Found while fixing the docs-integrity gate. These four were reported by scripts/check-doc-integrity.mjs as Required by GREB 14.1; the six sibling DOC-REP-01 findings were not missing files at all but GREB naming docs/TDD.md, docs/FRD.md, docs/GREB.md and so on when the repository uses long filenames - corrected in GREB itself rather than allowlisted."
+  - id: TASK-0086
+    title: "Split the four design documents that exceed the 2000-line limit"
+    status: pending
+    risk_level: 2
+    capability_tier: T2
+    owner: unassigned
+    created: "2026-12-28"
+    updated: "2026-12-28"
+    blocked_by: []
+    evidence_gate: "coding_standards.md (2094 lines), feature_requirements_documentation.md (4290), technical_design_document.md (2185) and technical_stack_documentation.md (2337) each fall under 2000 lines after splitting, or an explicit DOC-REP-06 exemption is recorded with a reason. Every inbound link and #anchor to the split documents is updated - measured by running npm run docs:check and seeing the links and anchors categories stay at zero, not by grepping by eye. The four DOC-REP-06 allowlist entries are removed in the same change."
+    adr_refs: []
+    notes:
+      - "2026-12-28: Ordered last of the three deliberately. Splitting the FRD is the highest-risk documentation edit in the repository: 433 acceptance criteria rows, every FR-* id, are cited by the audit reports, the IEP and test_plan.md, and a bad split silently strands citations. Doing it after the commands, migrations and hooks drift closes means the link checker is validating against a settled document set rather than a moving one."
+  - id: TASK-0087
+    title: "Close the documentation drift the integrity gate found: 21 commands, 8 migrations, 13 hooks and 7 changelog entries"
+    status: pending
+    risk_level: 1
+    capability_tier: T1
+    owner: unassigned
+    created: "2026-12-28"
+    updated: "2026-12-28"
+    blocked_by: []
+    evidence_gate: "Every check name in scripts/doc-integrity.allowlist.json disappears as its group is written: commands 21 to 0, migrations 8 to 0, hooks 13 to 0, changelog 7 to 0, rule-ids 4 to 0. Each entry is written from the code it describes - command names from generate_handler! in src-tauri/src/lib.rs, migration text from src-tauri/migrations/*.sql, hook behaviour from the source file - never from the design document that is already wrong. npm run docs:check:report shows a shrinking allowlist count across the branch, which is the whole point of a ratchet. VAL-07 is resolved by owner decision O-4 (ratify into coding_standards or write an ADR rejecting it), not by inventing a definition."
+    adr_refs: []
+    notes:
+      - "2026-12-28: This is the queue the feature-completeness audit already documented in charter section-7.1 and the synthesis doc-sync list, now expressed as machine-checkable findings rather than prose. The gate measured 81 violations on main; 20 were real defects fixed on ci/docs-integrity-gate, and these 59 plus DOC-REP-01 (TASK-0085) and DOC-REP-06 (TASK-0086) are the remainder."
+      - "2026-12-28: hooks currently lists 13, of which three are useAssetConversions, useAssetIntegrity and useRevealAsset. Those three retire on their own the moment the asset-passport branches merge, because that branch already documents them in hook_implementations.md - so this task should be re-scoped after that merge rather than worked from today's number."
+      - "2026-12-28: One rule-ids finding is a probable tool artifact, not doc debt: KEY-03-04 is reported at docs/test_plan.md:181, but that line contains TC-KEY-03-04, a test-case id, and the checker resolves the location with findIndex(l => l.includes(id)), which matches the substring. Diagnose before writing a rule table to satisfy it."
+
+  - id: TASK-0088
+    title: "Make the documentation-integrity gate passable: fix the real defects and seed a baseline ratchet for the rest"
+    status: completed
+    risk_level: 1
+    capability_tier: T1
+    owner: unassigned
+    created: "2026-12-28"
+    updated: "2026-12-28"
+    blocked_by: []
+    evidence_gate: "npm run docs:check exits 1 with 81 findings on main and exits 0 on ci/docs-integrity-gate. Twenty of the 81 were real defects corrected rather than suppressed. A negative control - a temporary docs/gate-probe.md holding a dead relative link - produced exactly one violation and exit 1, then was deleted and the check returned to 0, demonstrating the allowlist is a baseline ratchet and not a mute switch."
+    adr_refs: []
+    notes:
+      - "2026-12-28: Delivered on branch ci/docs-integrity-gate, commit 141e10d, 483 insertions and 19 deletions across seven paths - inside the GREB PR-11 500-line cap. The 20 corrected defects: ten README links resolved against the repository root although every target lives under docs/ (all nine existence-checked before editing); two Document Metadata Date fields held the bare year 2026, set to 2026-08-25 from the last commit touching each file rather than an invented date; one governance anchor still named five rules where the heading reads eight, with a stray -1215 suffix; six entries in GREB 14.1 required files that were never the real filenames, including docs/GREB.md for the document that IS Github_Repository_Expectations.md, corrected in GREB rather than allowlisted; and .github/pull_request_template.md, which GREB 7.1 requires and specifies verbatim, was missing and is transcribed from that section."
+      - "2026-12-28: Deliberately not done. The 61 allowlist entries are a frozen baseline, each with a truthful reason and an owning task (TASK-0085, 0086, 0087), and docs:check:report still prints every one. CODEOWNERS and dependabot.yml were left uncreated because choosing code owners and an update cadence is an owner decision; writing plausible values to satisfy a green check is the same error as publishing an estimated count."
+      - "2026-12-28: Generator bug caught before it shipped. The allowlist was produced from the checker's own --json output so no regex was hand-typed. The first version derived each match by splitting the detail on whitespace, but command and hook findings begin with a backtick, so the split returned an empty string and an empty regex matches every finding - it would have silenced the commands and hooks categories while reporting success. Fixed to lift the quoted name first; verified 61 entries with no match shorter than four characters."
+      - "2026-12-28: Two things recorded as findings against the tool rather than waved through. KEY-03-04 is reported at docs/test_plan.md:181, but that line holds TC-KEY-03-04 and the checker resolves locations with findIndex(l => l.includes(id)), so a test-case id is treated as a rule id at the wrong line; and the two files whose Date I set to 2026-08-25 now surface as staleness warnings, which is the gate working, not a regression. Neither was patched into the checker without a proper diagnosis first."
+
+  - id: TASK-0089
+    title: "Delete the local-only branches whose work is proven to have landed, after owner confirmation"
+    status: pending
+    risk_level: 1
+    capability_tier: T0
+    owner: unassigned
+    created: "2026-12-28"
+    updated: "2026-12-28"
+    blocked_by: []
+    evidence_gate: "Eleven local-only branches were verified by two independent methods, because git cherry alone misleads under squash-merging. Patch-id clean, zero commits absent from main: chore/gate-ledger-2026-11-24, feat/legal-metadata-rights-record, fix/task-0025-m2-recovery-lock, claude/elated-pare-ae9c9b, feat/task-0024-create-envelope, fix/task-0050-c2a-schema-depth. Content-verified despite patch-id disagreement: claude/relaxed-khayyam-e07614 (CNV-07 appears three times in main's ADR-0025), chore/dep-06-spdx-policy-and-notice-bundle (scripts/check-npm-licenses.mjs exists on main), claude/clever-germain-ae44f4 (its four changed files are byte-identical to main), claude/project-state-weakest-seams-6a80c6 (main sits 939 lines ahead in provider/meshy.rs and carries the ADR-0015 provider layer those commits introduced), and fix/ipc-decoupling-remediation - the 22-commit branch flagged as this session's only real data-loss risk, resolved by confirming src/hooks/assetQueryKeys.ts, src/lib/ipc-contract.guardrail.test.ts and docs/adr/0016-mock-runtime-ipc-round-trip-harness.md all exist on main. Deletion needs git branch -D rather than -d, since squash history leaves these commits unreachable rather than ancestral. Retain feat/rigging-face-count-gate, which the audit cites as the home of the unmerged FR-POST-06-F5 work."
+    adr_refs: []
+    notes:
+      - "2026-12-28: SCOPE, stated so this is not read as a full sweep. Nine local branches were not examined: chore/skills-adapter, docs/track2-decision-briefs, feat/adr-0015-task-snapshot, feat/task-0055-start-fresh, fix/recovery-review-closeout, fix/restore-request-guardrails, fix/task-0050-pr-b-legacy-removal, fix/task-log-comment-d023, test/mutation-timestamp-coverage. They need the same two-method check before any deletion decision."
+      - "2026-12-28: Nothing was deleted. Removing branches is destructive and was not requested; the evidence is recorded so the decision can be made without redoing the investigation. The trigger was fix/ipc-decoupling-remediation holding 22 commits on no remote at all - the only genuine loss risk in the repository - which turned out to be squash-landed work, established by content checks rather than because its commit subjects looked familiar."
+      - "2026-12-28: Method note. git cherry reported all eleven branches as having commits absent from main, wrong for five of them, and the errors were exactly the squash-merged cases where patch-ids are rewritten. One branch appeared to be pending follow-up work by its commit subject but was byte-identical to main; trusting the tool there would have either deleted shipped work or kept dead branches out of caution."
+
 # dry-run of meshyforge-agent-orchestrator against two real requests
 # (preview controls, DB adversarial audit). TASK-0005 and TASK-0010 are
 # intentionally not yet drafted as ADRs — adr-log's Architectural/Security

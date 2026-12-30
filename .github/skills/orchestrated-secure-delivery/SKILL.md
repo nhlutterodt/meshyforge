@@ -1,9 +1,8 @@
 ---
 name: orchestrated-secure-delivery
 description: "Run a multi-stage, evidence-first secure delivery workflow for a security-sensitive implementation or remediation task."
-agent: secure-delivery-agent
+disable-model-invocation: true
 ---
-
 # Orchestrated Secure Delivery Prompt
 
 Use this workflow for security-sensitive or high-trust-boundary engineering work.

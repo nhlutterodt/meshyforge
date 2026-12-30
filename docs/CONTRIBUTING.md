@@ -97,6 +97,7 @@ When the app launches, go to **Settings**, paste your Meshy API key, and click *
 | `npm run test:guardrails` | Check runtime import, CSP, and preview containment invariants |
 | `npm run lint` | Run Biome linter |
 | `npm run type-check` | Run TypeScript type check |
+| `npm run docs:check` | Audit documentation against the conformance schema (ADR-0027; blocking CI gate) |
 | `cargo clippy` | Run Rust linter (from `src-tauri/`) |
 | `cargo test` | Run Rust unit tests (from `src-tauri/`) |
 
@@ -155,12 +156,13 @@ Do not weaken antivirus, CSP, or asset-protocol scope to make a development buil
 
 - Unit tests: `cargo test` with `wiremock` for HTTP mocking
 - Keychain tests: Marked `#[ignore]` — run with `cargo test -- --ignored`
+- **IPC round-trip harness**: `src-tauri/tests/ipc_round_trip.rs` (ADR-0016) drives registered commands through Tauri's MockRuntime — real `generate_handler!` dispatch, camelCase parameter decode, and the `{code, message}` error envelope — without a WebView. Per CSD **IPC-11**, every command in the main registry needs at least one harness test pinning its argument shape and primary rejection path; new commands without one fail review. Runs inside `cargo test` on all three CI platforms.
 
 ## PR Process
 
 1. Create a feature branch: `feat/my-feature` or `fix/my-bugfix`
 2. Write tests for your changes
-3. Ensure all checks pass: `npm run lint`, `npm run type-check`, `npm run test`, `npm run test:guardrails`, `cargo clippy`, `cargo test`
+3. Ensure all checks pass: `npm run lint`, `npm run type-check`, `npm run test`, `npm run test:guardrails`, `npm run docs:check`, `cargo clippy`, `cargo test`
 4. Create a PR with:
    - Clear title (Conventional Commits format)
    - Description of changes
@@ -207,7 +209,3 @@ Contributors must certify that they have the right to submit their contributions
 > (d) I understand and agree that this project and the contribution are public and that a record of the contribution (including all personal information I submit with it, including my sign-off) is maintained indefinitely and may be redistributed consistent with this project's policies, as well as a free open source project's standard practices.
 
 To sign off, add `Signed-off-by: Your Name <your.email@example.com>` to your commit message, or use `git commit --signoff`.
-
-## License
-
-MIT — see `LICENSE` file.

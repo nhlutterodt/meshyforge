@@ -6,8 +6,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Security Threat Model (STRIDE) |
-| **Version** | 1.0.1 |
-| **Date** | 2026-08-26 |
+| **Version** | 1.1.0 |
+| **Date** | 2026-12-30 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 8) |
 | **Dependencies** | TDD v1.0.0 §11, CSD v1.0.0 §12 (canonical rule set: SEC/VAL/SAN), GREB v1.0.0 §12 |
 
@@ -78,6 +78,8 @@ MeshyForge is a single-user Tauri 2.x desktop application. There is no server co
 
 The frontend (a) is the only component that renders content and is therefore the primary XSS/injection concern, but per TDD §4.1 and CSD RCT-10/CTR-07, it has **no direct network, filesystem, or database access** — everything is mediated through the Rust backend via Tauri IPC (b). This single mediation point is the architectural reason the STRIDE analysis below is short relative to a typical client-server web app: most STRIDE categories that would apply to a browser frontend with direct backend/DB access are structurally foreclosed by the IPC boundary, not merely policy-mitigated.
 
+**Update (v1.1.0).** Two backend behaviors postdate the table above: **restart-mode database recovery** (ADR-0009) — a dedicated process mode of the same executable that runs before normal startup with no live SQLite handle, driven only by opaque backup identifiers and sanitized result metadata (RST-DB-04/05) — and the **Rust task tracker** (ADR-0026) — polling, saving, and downloading with at most three concurrent downloads (`AppState::download_permits`), continuing tasks across restarts without a mounted window. Both **narrow** existing boundaries rather than widening them: the recovery IPC surface carries no paths and no raw storage errors, and the tracker lives entirely inside the OS-privileged component (the Rust backend) that this model already treats as the trusted side. Where §4/§5 describe a frontend-driven task lifecycle, the Rust tracker is now the owner and the webview mirrors it; the threats and rules cited below are unchanged by that move.
+
 ---
 
 ## 3. Component (a) — Tauri Webview / Frontend
@@ -130,6 +132,8 @@ The frontend (a) is the only component that renders content and is therefore the
 | **Denial of Service** | Concurrent write contention corrupts the database or blocks the UI. | BPR-06 (SQLite connection guarded by `Mutex`; WAL mode allows concurrent reads, writes serialized) — a CSD §13 performance rule, cited because it is the actual corruption-prevention mitigation |
 | **Elevation of Privilege** | N/A — SQLite has no privilege model; access is entirely gated by OS file permissions on the process account, already the same account running the whole app. | — (out of scope) |
 
+**Update (v1.1.0, ADR-0008/0009).** The Tampering and DoS rows above predate the persistence-integrity controls now in place: `PRAGMA integrity_check` at startup with an explicit recovery state (not a normal DB error), rotating **verified** backups created via the SQLite online-backup API, integrity-gated restore, coordinated DB/WAL/SHM quarantine with sanitized metadata only, and the append-only `task_log` audit lifecycle with redaction (`RST-DB-01–05`; `src-tauri/src/storage/recovery.rs`, `recovery_protocol.rs`, `database.rs`). A recovery-specific residual register (the H/M/N/I findings of the TASK-0025 security review) lives in `docs/audits/security-review-task-0025-recovery-2026-10-11.md` and is tracked by ledger `TASK-0050` — deliberately **not** duplicated here; §10 items 2 and 3 partially interact with it.
+
 ---
 
 ## 7. Component (e) — OS Keychain / API Key Storage
@@ -155,6 +159,8 @@ The frontend (a) is the only component that renders content and is therefore the
 | **Information Disclosure** | A malicious or malformed "image" upload (for image-to-3D) is actually a different file type that, when later read/rendered, discloses unintended data or exploits a parser. | VAL-05 (image uploads validated both by extension and by MIME/magic bytes in Rust) |
 | **Denial of Service** | Unbounded orphaned asset directories or unbounded concurrent downloads exhaust disk space or I/O. | BPR-08 (orphaned asset directories cleaned up on app startup) BPR-07 (max 3 concurrent downloads via semaphore) BPR-04 (downloads stream to disk rather than buffering in memory, preventing memory-based DoS on large models) |
 | **Elevation of Privilege** | N/A — file operations run under the same OS user account as the rest of the app; no privilege boundary to cross. | — (out of scope; also structurally limited by SEC-08's capability scoping, which grants no `fs:write` beyond what the backend itself performs) |
+
+**Update (v1.1.0, ADR-0019/0020/0025).** Three filesystem behaviors now cross this component's boundaries, each carrying its own containment control: **asset deletion** (ADR-0020) validates every managed path fail-closed per file — canonicalized against the asset root, directories and symlinks refused — *before* any removal, aborting with the row intact on refusal; **export** (ADR-0019, SEC-A) gained the sidecar, the app's first deliberate write **outside** the sandbox, path-derived from the canonicalized destination plus a fixed suffix — never from a stored value; **local conversion** (ADR-0025) writes to a temporary file, re-reads and verifies it by SHA-256 before publishing, and records every attempt in a crash-recoverable ledger. The §8 rows above remain accurate for the pre-existing surface; these additions reuse VAL-04 canonicalization and the audit/sanitizer posture rather than inventing new exemptions.
 
 ---
 
@@ -187,6 +193,17 @@ The following threats surfaced during this analysis are **not** fully covered by
 
 6. **No code signing on any platform (documented, not a gap, but worth restating as accepted risk).** GREB §12.3 explicitly documents that macOS, Windows, and Linux builds are unsigned for the MVP, with the associated UX friction (Gatekeeper/SmartScreen warnings) as a known, accepted tradeoff rather than an oversight. This is *not* a new residual risk — it is already an explicitly accepted one — but is restated here because unsigned binaries are also a supply-chain integrity concern (a user cannot cryptographically verify a downloaded release actually came from the project maintainer).
 
+**Status recheck (2026-12-30, v1.1.0).** Re-verified against the shipped code and the ADRs accepted since this model was written. No rule was invented to dress up a gap; items are recorded at whatever status the evidence supports.
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | **Partially addressed** | The client now sources trusted roots from the OS certificate store (`rustls-tls-native-roots` in `src-tauri/Cargo.toml`, behavior pinned by `src/lib/runtime-guardrails.test.ts`, incident documented in `docs/LESSONS_LEARNED.md`) — the real-world failure mode was trust-store mismatch under TLS-scanning AV, now fixed. Certificate **pinning** remains neither a rule nor an implementation; the gap as originally written still stands for that half |
+| 2 | **Partially addressed** | ADR-0025 added post-download content verification (`verify_asset_files`, format content checks in `src-tauri/src/formats.rs`) and SHA-256 input/output digests in the conversion ledger (`storage/conversions.rs`). Verification is against **content signature**, not a provider-supplied hash — Meshy publishes none — so "tampering short of defeating TLS" is now detected at format/structure level, not byte-exact provenance |
+| 3 | **Open** | No rule or implementation sets restrictive permissions on the `.db`, backups, or asset directory; recovery backups inherit the app-data directory posture. The live register for adjacent findings is the TASK-0025 audit addendum (ledger `TASK-0050`) |
+| 4 | **Partially addressed** | Install identity is now documented and single-sourced — bundle id `com.meshyforge.app`, keychain service `meshyforge` (GREB §10 per ADR-0013/0014; `tauri.conf.json` `identifier`) — so the namespacing convention exists; prevention of same-user collision remains an OS guarantee, not an app control |
+| 5 | **Open** | `.github/workflows/ci.yml` declares no top-level `permissions:` block and all Actions remain mutable-tag-pinned (`actions/checkout@v5`); only `release.yml` scopes `contents: write`. The ADR-0027 `docs-check` job follows the same existing convention — it neither worsens nor closes this item |
+| 6 | **Ongoing by decision** | ADR-0014 widened the shipped matrix to `msi`, `dmg`, `deb`, `appimage` with explicit per-platform verification gates (REL-09/10: macOS is CI-built, **not** hand-tested, and release notes must say so). Unsigned posture remains the accepted tradeoff, now with a documented release-verification gate rather than silence |
+
 None of these six items are severe enough, in the context of a personal-use, single-user desktop app with no server-side attack surface and no multi-tenant data, to justify overriding the gap assessment's original "low value, do not generate" judgment about the exercise as a whole — the STRIDE pass mostly confirmed existing coverage rather than discovering high-impact gaps. They are recorded here as candidate line items for a future CSD/TDD revision, should the project's risk profile change (e.g., moving to a signed/distributed release, a multi-user context, or handling other users' data).
 
 ---
@@ -197,4 +214,4 @@ This analysis catalogued threats across 7 components using the applicable STRIDE
 
 ---
 
-*End of Security Threat Model — MeshyForge v1.0.0*
+*End of Security Threat Model — MeshyForge v1.1.0*

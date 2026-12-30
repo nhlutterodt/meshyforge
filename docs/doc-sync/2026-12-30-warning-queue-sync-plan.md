@@ -52,3 +52,15 @@
 After the hunks: `npm run docs:check` → PASS with **zero W2 warnings**; all
 four docs' git dates ≥ every ADR listing them. Residual-risk items #3/#5 stay
 open by design — the table records reality rather than claiming closure.
+
+## CI feedback follow-up (2026-12-30, same pass)
+
+The new `docs-check` job caught a class no local run could see: `e2e-ui-qa-2026-11-08.md`
+and `perf-findings-asset-read-path-2026-11-08.md` anchored their baselines to branch-tip
+commits (`48cbbcf`, `517f595`) that exist only in the author's local clone — squash merges
+never carry branch tips into `main`, so the anchors were unresolvable on a fresh checkout
+(AUD-01 ×2 in CI). Both rows are re-anchored to `6f21996` (the main commit on the audit
+date) with the original branch-tip SHAs preserved inline — the finding stays auditable,
+the anchor becomes portable. Lesson for record families under ADR-0027: an audit's SHA
+field must name a commit reachable from the default branch, not a working branch.
+

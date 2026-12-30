@@ -7,7 +7,7 @@
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Findings record (performance / correctness) |
 | **Date** | 2026-11-08 |
-| **Git HEAD** | `517f595` |
+| **Git HEAD** | `6f21996` (main @ 2026-11-08; measured against branch tip `517f595`, left unreachable from main by the squash-merge workflow — re-anchored 2026-12-30 by the ADR-0027 gate, original value preserved here) |
 | **Scope** | `src-tauri/src/storage/database.rs`, `src-tauri/src/meshy/client.rs`, `src-tauri/src/app_state.rs`, `src-tauri/src/commands/*`, `src/hooks/*`, `src/components/gallery/*`, `src/components/common/StatusBar.tsx`, `src/main.tsx`, `src-tauri/migrations/*`, `docs/security_threat_model.md` |
 | **Method** | Read-only rule sweep of `docs/coding_standards.md` §13.2 (BPR-01–08) and §6 (`docs/UI_UX_Documentation.md` RND/DAT/PRF), cross-checked against source. Rule gaps established by absence of the required construct. The `ORDER BY` cost was measured with `EXPLAIN QUERY PLAN` plus wall-clock timing on the exact shipping query in an in-memory SQLite database (2000 rows). |
 | **Verdict** | **Pass, with one self-inflicted regression (P-01) and one violated security control (P-10).** |

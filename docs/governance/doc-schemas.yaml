@@ -1,0 +1,189 @@
+# MeshyForge Document Conformance Schema — governed by ADR-0027
+#
+# One registry declaring the required structure of every tracked documentation
+# artifact. scripts/governance/check-docs.mjs reads this file and exits 1 on
+# any `errors`-severity finding. Nothing here is stylistic preference: each
+# family mirrors the shape the corpus already uses, so conformance is
+# normalization, not redesign (ADR-0027 Decision 1-2).
+#
+# Invariants enforced by the checker (codes it emits):
+#   INV-01  every tracked file under docs/ (plus root README.md) is claimed by
+#           exactly one family entry; unclaimed or phantom claims are errors
+#   MD-01   every markdown file has an H1 as its first non-empty line
+#   MD-02   every relative markdown link resolves on disk (fenced code skipped;
+#           http(s)/mailto/pure-anchors exempt)
+#   META-01 required family fields present and non-empty in the metadata table
+#   META-02 Version matches strict semver X.Y.Z (spec/charter/refactor-plan)
+#   META-03 Date matches ISO 8601 YYYY-MM-DD and is not in the future
+#   META-04 Status first word is in the family's closed vocabulary
+#   LIFE-01 Superseded/Archived status requires a resolvable Superseded-by /
+#           Archived-by pointer; such docs are exempt from freshness warnings
+#   ADR-01  filename matches NNNN-kebab-slug.md and H1 matches ADR-NNNN:
+#   ADR-02  adr/README.md index: every file has exactly one row, every row
+#           points at an existing file, and row Status/Date match the file
+#   AUD-01  audit filename date == metadata Date; baseline SHA (Git HEAD or
+#           Baseline field) exists in git history
+#   REC-01  dated-record families (sync-plan, grounding): filename carries
+#           YYYY-MM-DD; sync-plan also needs a status marker (either header
+#           shape); records are immutable — no freshness checks apply
+#   CSV-01  every ```csv``` fence parses: consistent column count per row
+#   CSV-02  placeholder cells ((none/TBD/TODO/FIXME) as the whole row/cell) are
+#           invalid — an empty register is a header row only, prose goes outside
+#   CSV-03  blocks matching a declared csv_schemas entry: exact header and
+#           enum-valued columns
+#   CAP-01  DOC-REP-06: no markdown doc over limits.max_lines unless waived,
+#           and every waiver cites a debt id
+#   ART-01  no tracked .csv/.txt files anywhere in the repo unless listed in
+#           artifacts.registered (generated artifacts declare their command)
+#   CHG-01  docs/CHANGELOG.md: ## [Unreleased] present; every version header
+#           matches ## [X.Y.Z] -|— YYYY-MM-DD (Keep a Changelog, repo variant)
+#
+# Warnings (printed as a numbered review queue; never gate CI — ADR-0027
+# Decision 3): a script can prove staleness but cannot write the analysis.
+#   W1  a living doc's metadata Date lags its last git commit (DOC-REP-02)
+#   W2  a doc named in an accepted ADR's Docs Affected predates that ADR
+#   Files with uncommitted changes are exempt from W1/W2 locally; CI always
+#   sees a clean tree.
+
+protocol_version: "1.0.0"
+governed_by: docs/adr/0027-document-conformance-schema-and-deterministic-audit.md
+
+status_vocab:
+  living: [Active, Reference, Superseded, Archived]
+  adr: [Proposed, Accepted, Superseded, Deprecated]
+
+families:
+  - id: spec
+    description: Normative or reference planning docs with a full Document Metadata table
+    table_heading: '## Document Metadata'
+    required_fields:
+      - 'Project|Project Name'
+      - Document Type
+      - Version
+      - Date
+      - Status
+      - Dependencies
+    version: semver
+    date: iso
+    status_from: living
+    paths:
+      - docs/coding_standards.md
+      - docs/technical_design_document.md
+      - docs/technical_stack_documentation.md
+      - docs/feature_requirements_documentation.md
+      - docs/UI_UX_Documentation.md
+      - docs/Github_Repository_Expectations.md
+      - docs/implementation_execution_plan.md
+      - docs/gap_assessment_documentation.md
+      - docs/security_threat_model.md
+      - docs/test_plan.md
+      - docs/user_guide.md
+      - docs/hook_implementations.md
+      - docs/rust_type_definitions.md
+      - docs/zustand_store_implementations.md
+
+  - id: charter
+    description: "Living baseline/policy docs - Field-Value table at top, no heading, Version/Date/Status required"
+    required_fields: [Version, Date, Status]
+    version: semver
+    date: iso
+    status_from: living
+    paths:
+      - docs/legal-metadata-baseline.md
+      - docs/governance/model-routing.md
+
+  - id: adr
+    description: Architecture Decision Records — dated immutable decision records
+    required_fields: [Status, Date, 'Deciders|Decider', Supersedes]
+    date: iso
+    status_from: adr
+    glob: docs/adr/
+    filename_pattern: '^[0-9]{4}-[a-z0-9-]+\.md$'
+    except:
+      - docs/adr/README.md
+
+  - id: adr-index
+    description: The ADR index table — validated by ADR-02 bijection
+    paths: [docs/adr/README.md]
+
+  - id: audit
+    description: Point-in-time audit and review records — evidence anchors must resolve
+    required_fields: [Date]
+    baseline_fields: ['Git HEAD', Baseline]
+    date: iso
+    filename_date: true
+    glob: docs/audits/
+
+  - id: sync-plan
+    description: doc-sync plans — dated records; either status shape accepted
+    filename_date: true
+    status_marker: ['**Status**', '## Status']
+    glob: docs/doc-sync/
+
+  - id: grounding
+    description: Grounding memos — dated investigation records
+    filename_date: true
+    glob: docs/governance/grounding/
+
+  - id: refactor-plan
+    description: Refactor execution plans with live state and CSV registers
+    required_fields: [ADR, Created, 'Last Updated', 'Current Phase', 'Overall Status']
+    iso_fields: [Created, 'Last Updated']
+    csv_schemas:
+      - file: docs/refactoring/provider-abstraction.md
+        header: [ID, Risk, Phase_Identified, Status, Resolution]
+        enums:
+          Status: [open, mitigated, accepted, resolved]
+      - file: docs/refactoring/provider-abstraction.md
+        header: [Phase, Name, Status, Files_Changed, Files_Remaining, Tests_Pass, Lint_Pass, Type_Check_Pass, Agent_Review, Verified_At, Gate_Command]
+      - file: docs/refactoring/provider-abstraction.md
+        header: [Phase, Planned, Actual, Reason, Approved_By]
+      - file: docs/refactoring/provider-abstraction.md
+        header: [Timestamp, Change]
+    paths:
+      - docs/refactoring/provider-abstraction.md
+
+  - id: record
+    description: Light-shape docs — H1 and resolvable links only
+    paths:
+      - README.md
+      - docs/CONTRIBUTING.md
+      - docs/SECURITY.md
+      - docs/LESSONS_LEARNED.md
+      - docs/claude-code-guide.md
+      - docs/governance/README.md
+      - docs/refactoring/implementation-artifacts.md
+
+  - id: changelog
+    description: Release history — Keep a Changelog validated by CHG-01
+    paths: [docs/CHANGELOG.md]
+
+  - id: ledger
+    description: Machine governance files validated by their own tooling
+    note: task-manifest.yaml is validated and projected by scripts/governance/sync_task_ledger.mjs
+    paths:
+      - docs/governance/task-manifest.yaml
+      - docs/governance/task-manifest-addendum-2026-09-11.yaml
+      - docs/governance/doc-schemas.yaml
+
+limits:
+  max_lines: 2000
+  waivers:
+    - path: docs/coding_standards.md
+      debt: TD-09
+      reason: CSD split deferred per ADR-0027 Decision 5
+    - path: docs/feature_requirements_documentation.md
+      debt: TD-09
+      reason: FRD split deferred per ADR-0027 Decision 5
+    - path: docs/technical_design_document.md
+      debt: TD-09
+      reason: TDD split deferred per ADR-0027 Decision 5
+    - path: docs/technical_stack_documentation.md
+      debt: TD-09
+      reason: TSS split deferred per ADR-0027 Decision 5
+
+artifacts:
+  registered: []
+
+warnings:
+  date_lag_families: [spec, charter]

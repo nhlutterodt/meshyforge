@@ -4,11 +4,13 @@
 | Field | Value |
 |---|---|
 | **Project Name** | MeshyForge |
-| **Version** | 1.0.3 (MVP) |
-| **Date** | 2026-12-04 |
+| **Document Type** | Technical Design Document (TDD) |
+| **Version** | 1.0.4 |
+| **Date** | 2026-12-30 |
 | **Hosting** | GitHub (personal repository) |
 | **License** | MIT |
-| **Status** | Design Phase |
+| **Status** | Active (design record; superseded shapes carry inline ADR notes) |
+| **Dependencies** | Tech Stack Specification, UI/UX Guardrails, Coding Standards (design inputs); ADR index for decision deltas |
 
 ---
 

@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | End-User Guide |
-| **Version** | 1.0.0 |
-| **Date** | 2026 |
+| **Version** | 1.0.1 |
+| **Date** | 2026-12-30 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 9) |
 | **Dependencies** | FRD v1.0.0 §2–4 (product vision, features), UI/UX v1.0.0 §9 (empty/error states), GREB v1.0.0 §14 |
 

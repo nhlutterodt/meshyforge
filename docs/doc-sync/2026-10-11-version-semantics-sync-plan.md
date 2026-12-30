@@ -1,5 +1,7 @@
 # Doc Sync Plan — ADR-0013 Version Number Semantics
 
+**Status**: APPLIED — verified retroactively 2026-12-30 during the ADR-0027 conformance pass. Evidence: REL-06–REL-08 present in Github_Repository_Expectations.md §10; CHANGELOG ADR-0013 sync entry. See docs/doc-sync/2026-12-30-adr-0027-doc-conformance-sync-plan.md.
+
 **Triggered by:** ADR-0013 (`docs/adr/0013-version-number-semantics.md`), Accepted 2026-10-11.
 **Mode:** draft only (no `--apply`). No planning doc was edited. Every hunk
 below changes a rule definition or prose, so all of them are outside the

@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Hook Implementations Reference |
-| **Version** | 1.0.1 |
-| **Date** | 2026-10-30 |
+| **Version** | 1.0.2 |
+| **Date** | 2026-12-30 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 5) |
 | **Dependencies** | CSD v1.0.0 §8.3 (canonical patterns), UI/UX v1.0.0 §7.4 (hook-command mapping table) |
 

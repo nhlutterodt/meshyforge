@@ -5,9 +5,9 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | UI/UX Guardrails and Build Document |
-| **Version** | 1.1.0 |
-| **Date** | 2026-12-04 |
-| **Status** | Approved for Implementation |
+| **Version** | 1.1.1 |
+| **Date** | 2026-12-30 |
+| **Status** | Active (approved for implementation) |
 | **Dependencies** | Technical Design Document v1.0.0, Tech Stack Specification v1.0.0 |
 
 ---

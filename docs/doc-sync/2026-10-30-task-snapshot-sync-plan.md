@@ -1,5 +1,7 @@
 # Doc Sync Plan — ADR-0015 Normalized Task Snapshot
 
+**Status**: APPLIED — verified retroactively 2026-12-30 during the ADR-0027 conformance pass. Evidence: TPC notes in technical_design_document.md §6.2/§7; CHANGELOG ADR-0015 sync entry. See docs/doc-sync/2026-12-30-adr-0027-doc-conformance-sync-plan.md.
+
 **Triggered by:** ADR-0015 (`docs/adr/0015-normalized-task-snapshot-at-the-provider-response-boundary.md`), Accepted 2026-10-30.
 **Mode:** applied. The hunks were applied in the same change as this record,
 at the owner's request ("Run doc-sync").

@@ -4,7 +4,7 @@
 |---|---|
 | **ADR** | [ADR-0004](../adr/0004-task-provider-abstraction.md) |
 | **Created** | 2026-08-26 |
-| **Last Updated** | 2026-08-26 |
+| **Last Updated** | 2026-12-30 |
 | **Current Phase** | Complete — all phases verified |
 | **Overall Status** | Refactor complete. R1-R5 verified. 526 tests passing (189 Rust + 337 frontend). |
 
@@ -325,8 +325,9 @@ changed, why, and whether it was approved.
 
 ```csv
 Phase,Planned,Actual,Reason,Approved_By
-(none yet)
 ```
+
+ No deviations recorded to date — the register is intentionally empty (header row only; prose lives outside the fence per ADR-0027).
 
 ---
 
@@ -336,6 +337,6 @@ Every update to this document is logged here with timestamp and summary.
 
 ```csv
 Timestamp,Change
-2026-08-26,Initial creation — ADR-0004 accepted, phases R1-R5 defined, agents defined, risk register opened
-2026-08-26,RR2 resolved: TaskType granularity preserved 1:1 from MeshyType (14 Creative Lab variants). RR3 resolved: Mutex<Option<Arc<dyn TaskProvider>>> (Option C). ADR updated with both decisions.
+2026-08-26,"Initial creation — ADR-0004 accepted, phases R1-R5 defined, agents defined, risk register opened"
+2026-08-26,"RR2 resolved: TaskType granularity preserved 1:1 from MeshyType (14 Creative Lab variants). RR3 resolved: Mutex<Option<Arc<dyn TaskProvider>>> (Option C). ADR updated with both decisions."
 ```

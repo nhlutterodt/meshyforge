@@ -5,9 +5,9 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Coding Standards Document |
-| **Version** | 1.0.5 |
-| **Date** | 2026-12-04 |
-| **Status** | Approved for Implementation |
+| **Version** | 1.0.6 |
+| **Date** | 2026-12-30 |
+| **Status** | Active (approved for implementation) |
 | **Dependencies** | Technical Design Document v1.0.0 (TDD), Tech Stack Specification v1.0.0 (TSS), UI/UX Guardrails and Build Document v1.0.0 (UI/UX) |
 
 ---
@@ -1925,6 +1925,9 @@ pub async fn create_task(
 | **DOC-08** | `docs/CONTRIBUTING.md` must include: development setup, code conventions summary, testing instructions, and PR process. | Onboarding |
 | **DOC-09** | `docs/CHANGELOG.md` must follow the [Keep a Changelog](https://keepachangelog.com/) format. | Standardized changelog |
 | **DOC-10** | Design documents (TDD, TSS, UI/UX, CSD) are versioned. Changes require a new version number and a changelog entry at the top of the document. | Document traceability |
+| **DOC-11** | Every documentation artifact conforms to its family schema in `docs/governance/doc-schemas.yaml`: required metadata fields, strict-semver Version, ISO-8601 Date, Status from the closed vocabulary. Enforced by `npm run docs:check` (ADR-0027). | Document shape is a control, not a convention |
+| **DOC-12** | Living docs carry a lifecycle Status (Active, Reference, Superseded, Archived). Superseded/Archived requires a resolvable pointer to the replacement. Record families (ADRs, audits, sync plans, grounding memos) are immutable and exempt from freshness checks (ADR-0027). | Updated or archived, deterministically |
+| **DOC-13** | Evidence anchors must resolve: audit baseline SHAs exist in git, dated-record filenames agree with their metadata Date, relative links resolve, embedded CSV registers parse. Enforced by `npm run docs:check` (ADR-0027). | Claims are verifiable, not decorative |
 
 ---
 
@@ -1956,6 +1959,8 @@ All technical debt must be tracked in a dedicated section of the project's GitHu
 | **TD-07** | SSE streaming is opt-in | Default is polling (5s interval). SSE is more efficient but adds complexity. | Slightly higher API request count with polling | S | Phase 3 |
 | **TD-08** | Raw provider JSON crosses IPC — **largely resolved** (2026-11-08, ADR-0015 steps 1–3): `poll_task`/`task-progress` return the normalized `TaskSnapshot`; `endpoint_to_task_type` and its fallback are deleted; role-tagged artifacts replace `flattenResultUrls`. REMAINING: `providerPayload` is still read for `prompt`/`texture_urls` by `tracker.rs` (moved from the frontend by ADR-0026) and by `PrintabilityReportCard` — retired by ADR-0015 step 4 (TPC-06) | Residual: two response vocabularies until step 4 | M | Post-1.1.0 (step 4) |
 
+| **TD-09** | Oversized docs exceed the DOC-REP-06 2000-line cap: FRD (4290), TSS (2337), TDD (2185), CSD (2094). Splits deferred; each is waived in `docs/governance/doc-schemas.yaml` citing this TD, and the checker prints the waiver on every run. | Single-file reads degrade; the exception is tracked, not silent | M | Phase 5 |
+
 ### 17.3 Debt Management Rules
 
 | Rule ID | Rule |
@@ -1982,6 +1987,7 @@ All technical debt must be tracked in a dedicated section of the project's GitHu
 | Rust format | rustfmt | `cargo fmt -- --check` | ✅ Yes |
 | Rust tests | cargo test | `cargo test` | ✅ Yes |
 | Frontend tests | Vitest | `npm run test -- --coverage` | ✅ Yes (threshold) |
+| Document conformance | `scripts/governance/check-docs.mjs` | `npm run docs:check` | ✅ Yes |
 | Build smoke test | Tauri build | `npm run tauri build` | ✅ Yes |
 | Dependency audit | npm audit + cargo audit | Weekly schedule | ❌ Warning only |
 

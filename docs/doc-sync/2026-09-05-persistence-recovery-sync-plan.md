@@ -1,5 +1,7 @@
 # ADR-0008 Documentation Sync Plan
 
+**Status**: APPLIED — verified retroactively 2026-12-30 during the ADR-0027 conformance pass. Evidence: RST-DB rule rows in coding_standards.md; recovery CHANGELOG entries. See docs/doc-sync/2026-12-30-adr-0027-doc-conformance-sync-plan.md.
+
 **Trigger:** ADR-0008 accepted on 2026-09-05; TASK-0024 Packages A-C implemented and validated.
 
 **Mode:** Draft-only. No planning document prose is changed by this file.

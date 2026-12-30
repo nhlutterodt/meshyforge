@@ -133,15 +133,15 @@ See all releases: [Releases page](https://github.com/nhlutterodt/meshyforge/rele
 
 ## Documentation
 
-- [User Guide](user_guide.md)
-- [Security Policy](SECURITY.md)
-- [Technical Design Document](technical_design_document.md)
-- [Tech Stack Specification](technical_stack_documentation.md)
-- [UI/UX Documentation](UI_UX_Documentation.md)
-- [Coding Standards](coding_standards.md)
-- [Feature Requirements](feature_requirements_documentation.md)
-- [Repository Expectations](Github_Repository_Expectations.md)
-- [Implementation Execution Plan](implementation_execution_plan.md)
+- [User Guide](docs/user_guide.md)
+- [Security Policy](docs/SECURITY.md)
+- [Technical Design Document](docs/technical_design_document.md)
+- [Tech Stack Specification](docs/technical_stack_documentation.md)
+- [UI/UX Documentation](docs/UI_UX_Documentation.md)
+- [Coding Standards](docs/coding_standards.md)
+- [Feature Requirements](docs/feature_requirements_documentation.md)
+- [Repository Expectations](docs/Github_Repository_Expectations.md)
+- [Implementation Execution Plan](docs/implementation_execution_plan.md)
 
 ## Tech Stack
 
@@ -157,7 +157,7 @@ See all releases: [Releases page](https://github.com/nhlutterodt/meshyforge/rele
 | **Secret Storage** | OS Keychain (keyring crate) |
 | **Testing** | Vitest + Testing Library + Playwright |
 
-See the [Tech Stack Specification](technical_stack_documentation.md) for the full technology baseline.
+See the [Tech Stack Specification](docs/technical_stack_documentation.md) for the full technology baseline.
 
 ## License
 

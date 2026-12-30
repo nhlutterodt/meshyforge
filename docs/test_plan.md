@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Test Plan |
-| **Version** | 1.0.2 |
-| **Date** | 2026-12-04 |
+| **Version** | 1.0.3 |
+| **Date** | 2026-12-30 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 7) |
 | **Dependencies** | FRD v1.0.0 §5 (acceptance criteria, canonical source), CSD v1.0.0 §11 (testing standards), UI/UX v1.0.0 §13 (quality gates) |
 

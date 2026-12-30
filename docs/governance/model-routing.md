@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| **Version** | 1.0.0 |
-| **Date** | 2026-09-04 |
+| **Version** | 1.0.1 |
+| **Date** | 2026-12-30 |
 | **Status** | Active |
 | **Governed by** | [ADR-0005](../adr/0005-agentic-delivery-governance.md) |
 

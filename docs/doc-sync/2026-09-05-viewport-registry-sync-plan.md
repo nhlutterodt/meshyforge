@@ -1,5 +1,7 @@
 # Doc Sync Plan — ADR-0006 Viewport Control Registry
 
+**Status**: APPLIED — verified retroactively 2026-12-30 during the ADR-0027 conformance pass. Evidence: VP-13/VP-14 present in UI_UX_Documentation.md §10.1. See docs/doc-sync/2026-12-30-adr-0027-doc-conformance-sync-plan.md.
+
 **Triggered by:** ADR-0006 (`docs/adr/0006-viewport-control-registry.md`), Accepted 2026-09-05.
 **Also folds in:** a pre-existing staleness bug found during claim verification (pass b), unrelated to ADR-0006 itself but in the same rule-ID namespace, so fixed in the same pass rather than left to recur silently.
 

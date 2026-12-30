@@ -5,9 +5,9 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | GitHub Repository Expectations and Behaviors |
-| **Version** | 1.0.3 |
-| **Date** | 2026-12-04 |
-| **Status** | Approved for Implementation |
+| **Version** | 1.0.4 |
+| **Date** | 2026-12-30 |
+| **Status** | Active (approved for implementation) |
 | **Dependencies** | TDD v1.0.0, TSS v1.0.0, UI/UX v1.0.0, CSD v1.0.0, FRD v1.0.0 |
 
 ---
@@ -930,7 +930,8 @@ data automatically.
 ### 11.2 CI Workflow Jobs
 
 | Job | Runner | Steps | Required? |
-|---||---|---|
+|---|---|---|---|
+| `docs-check` | ubuntu-latest | npm ci → npm run docs:check | ✅ Yes |
 | `frontend-checks` | ubuntu-latest | npm ci → biome check → tsc --noEmit | ✅ Yes |
 | `frontend-tests` | ubuntu-latest | npm ci → vitest --coverage | ✅ Yes |
 | `rust-checks` | ubuntu-latest, windows-latest, macos-latest (matrix) | cargo fmt --check → cargo clippy → cargo test | ✅ Yes |
@@ -942,6 +943,7 @@ The following status checks must pass before a PR can be merged (branch protecti
 
 | Check Name | Blocks Merge? |
 |---|---|
+| `docs-check` | ✅ Yes |
 | `frontend-checks` | ✅ Yes |
 | `frontend-tests` | ✅ Yes |
 | `rust-checks (ubuntu-latest)` | ✅ Yes |
@@ -1179,6 +1181,7 @@ MIT
 | **DOC-REP-08** | Screenshots in documentation are stored in `docs/images/` and referenced via relative paths. | Asset management | — |
 | **DOC-REP-09** | No documentation references external URLs that require authentication (e.g., private Notion, Google Docs). All documentation is in-repo. | Self-contained | — |
 | **DOC-REP-10** | The README must link to all 6 design documents in `docs/`. | Discoverability | — |
+| **DOC-REP-11** | `docs/` conformance to `docs/governance/doc-schemas.yaml` is enforced by `npm run docs:check` in the `docs-check` CI job (required status check). New docs must be registered in the schema; Superseded/Archived docs must carry a resolvable pointer. | Documentation is evidenced, current, or archived | ADR-0027 |
 
 ### 14.4 CODEOWNERS
 

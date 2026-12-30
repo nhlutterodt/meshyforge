@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | **Document** | Legal-Metadata Control Baseline |
-| **Version** | 1.0 |
-| **Status** | **Decisions recorded** — §6 answered 2026-11-23; ADRs 0017–0021 accepted. Implementation: `TASK-0040`, `TASK-0042`, `TASK-0043`, `TASK-0045`–`0047` |
-| **Date** | 2026-11-23 |
+| **Version** | 1.0.1 |
+| **Status** | Active — decisions recorded (§6 answered 2026-11-23; ADRs 0017–0021 accepted). Implementation: `TASK-0040`, `TASK-0042`, `TASK-0043`, `TASK-0045`–`0047` |
+| **Date** | 2026-12-30 |
 | **Derived from** | `docs/governance/grounding/2026-11-23-concept-11…15` (five grounding memos) |
 | **Scope** | One person's use, supporting real client work. Not a compliance certification |
 

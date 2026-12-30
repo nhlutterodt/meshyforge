@@ -23,7 +23,7 @@ MeshyForge accepts a Meshy API key only through the in-app Settings screen. The 
 
 Application data is stored under the operating system's application-data directory. Downloaded assets are confined to MeshyForge's managed asset directory, and reveal operations reject paths outside that directory. Uploaded images are checked by extension and file signature before use.
 
-Back up exported assets separately. Deleting an asset from MeshyForge removes its managed local files.
+Back up exported assets separately. Deleting an asset from MeshyForge removes its managed local files. That deletion is irreversible: every managed path is checked against the asset directory before anything is removed — directories, symlinks, and outside paths abort the whole operation with the record intact — then the files are removed and the record last. The confirmation dialog enumerates exactly which files will be destroyed. Files you already exported or copied elsewhere are yours and are never touched.
 
 ## Security Boundaries
 

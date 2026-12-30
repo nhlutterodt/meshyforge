@@ -5,8 +5,8 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Rust Type Definitions Reference |
-| **Version** | 1.0.1 |
-| **Date** | 2026-10-30 |
+| **Version** | 1.1.0 |
+| **Date** | 2026-12-30 |
 | **Status** | Reference (produced per project decision, overriding Documentation Gap Assessment v1.0.0 Gap 3) |
 | **Dependencies** | TDD v1.0.0 §6.2 (canonical TypeScript source), CSD v1.0.0 §6.3 (pattern) |
 
@@ -792,6 +792,26 @@ pub struct ImageToImageRequest {
 > (CSD TPC-02, TPC-03). They are defined there when ADR-0015 PR 1 lands, not
 > here. `AnimationLibraryEntry` in the same file is the existing precedent.
 
+> **ADR-0018 / ADR-0019 / ADR-0022 (legal metadata).** The rights predicates
+> (`PlanTier`, `RightsPredicate`), the nested `rights` object on the asset row
+> model (`src/lib/meshy-types.ts` `AssetRow`; Rust side in
+> `src-tauri/src/meshy/models.rs`), and the `ExportRecord` sidecar struct
+> (`models.rs`, ADR-0019) extend the TDD §6.2 model. They are specified by
+> those ADRs and live in code — **canonical for these types are the ADRs and
+> the source files, not this transcription.** Note the binding constraint:
+> `rightsIdentifier`/`rightsReason` are derived in Rust only (ADR-0018
+> Decision 3); the frontend renders them and never recomputes, so no
+> TypeScript mirror of the derivation table may appear here or in `src/`.
+> Capture happens through the single `update_asset_rights` command (ADR-0022,
+> `src/hooks/useUpdateAssetRights.ts`, `src/components/gallery/RightsEditor.tsx`).
+
+> **ADR-0025 / ADR-0026 (formats, conversion, tracking).** Format registry
+> types come from `src-tauri/src/formats.rs`; conversion-ledger records from
+> `src-tauri/src/storage/conversions.rs`; the tracker's read model
+> `TrackedTaskView` from `src-tauri/src/storage/tracking.rs`, mirrored as a
+> TS type in `src/lib/meshy-types.ts`. Same rule: pointer, not duplication —
+> a second copy is what drifts.
+
 ### 5.1 `TaskCreateResponse`
 
 ```rust
@@ -907,4 +927,4 @@ No field was invented or dropped relative to TDD §6.2; every struct's member li
 
 ---
 
-*End of Rust Type Definitions — MeshyForge v1.0.0*
+*End of Rust Type Definitions — MeshyForge v1.1.0*

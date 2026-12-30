@@ -1,5 +1,7 @@
 # Doc Sync Plan — ADR-0016 MockRuntime IPC Round-Trip Harness
 
+**Status**: APPLIED — verified retroactively 2026-12-30 during the ADR-0027 conformance pass. Evidence: TC-INF-07 rows in test_plan.md; src-tauri/tests/ipc_round_trip.rs exists. See docs/doc-sync/2026-12-30-adr-0027-doc-conformance-sync-plan.md.
+
 **Triggered by:** ADR-0016 (`docs/adr/0016-mock-runtime-ipc-round-trip-harness.md`), Accepted 2026-11-08, implemented on branch `fix/ipc-decoupling-remediation` (commit 4948b94).
 **Mode:** draft. Every hunk below is prose or a rule/table definition, which falls **outside** the `--apply` allowlist (roadmap status flips, CHANGELOG appends, `docs/adr/README.md` regeneration). Nothing here edits a planning doc; apply manually after review.
 **Already done, so not in this plan:** the `docs/adr/README.md` ADR-0016 index row (added by hand in 4948b94).

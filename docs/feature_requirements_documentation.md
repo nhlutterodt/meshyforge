@@ -5,9 +5,9 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Feature Requirements Document (FRD) |
-| **Version** | 1.0.2 |
-| **Date** | 2026-12-04 |
-| **Status** | Approved for Implementation |
+| **Version** | 1.0.3 |
+| **Date** | 2026-12-30 |
+| **Status** | Active (approved for implementation) |
 | **Scope** | MVP (v1.0.0) |
 | **Dependencies** | TDD v1.0.0, TSS v1.0.0, UI/UX v1.0.0, CSD v1.0.0 |
 

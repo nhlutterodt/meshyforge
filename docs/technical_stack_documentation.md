@@ -5,9 +5,10 @@
 |---|---|
 | **Project** | MeshyForge — AI 3D Asset Studio |
 | **Document Type** | Tech Stack Specification |
-| **Version** | 1.0.3 |
-| **Date** | 2026-12-04 |
-| **Status** | Approved for Implementation |
+| **Version** | 1.0.4 |
+| **Date** | 2026-12-30 |
+| **Status** | Active (approved for implementation) |
+| **Dependencies** | Technical Design Document (architecture inputs); ADR index for platform decisions |
 
 ---
 
@@ -1772,96 +1773,13 @@ npx tsc --noEmit
 
 ### 16.2 CI Workflow
 
-```yaml
-# .github/workflows/ci.yml
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-env:
-  CARGO_TERM_COLOR: always
-
-jobs:
-  # ─── Frontend Lint + Type Check ──────────────────────────
-  frontend-checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npx biome check src/
-      - run: npx tsc --noEmit
-
-  # ─── Frontend Tests ──────────────────────────────────────
-  frontend-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run test -- --coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-report
-          path: coverage/
-
-  # ─── Rust Checks ────────────────────────────────────────
-  rust-checks:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
-      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
-
-  # ─── Build (smoke test) ──────────────────────────────────
-  build-smoke:
-    needs: [frontend-checks, frontend-tests, rust-checks]
-    strategy:
-      matrix:
-        include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-          - os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run tauri build -- --target ${{ matrix.target }}
-```
-
+The committed `.github/workflows/ci.yml` is the single source of truth for the
+CI pipeline. An earlier transcription of that file lived in this section;
+it had already drifted from reality (missing five governance jobs that exist
+in the workflow), and a second copy of the CI definition is exactly the kind
+of duplicated source of truth ADR-0027 removes. The job inventory this repo
+actually runs is specified in Github_Repository_Expectations.md §11.2/§11.3
+and readable at `.github/workflows/ci.yml`.
 ### 16.3 Release Workflow
 
 ```yaml

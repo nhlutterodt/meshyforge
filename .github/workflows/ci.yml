@@ -105,6 +105,26 @@ jobs:
       - name: Verify GREB §4.1 matches the tracked root
         run: node scripts/check-root-layout.mjs
 
+  # ─── Documentation Conformance Gate ──────────────────────
+  # ADR-0027: every doc conforms to docs/governance/doc-schemas.yaml or is
+  # explicitly Superseded/Archived. Git is the evidence oracle (audit
+  # baseline SHAs, per-file last-commit dates), so the checkout needs full
+  # history. Separate job (like dependency-rules) so doc failures stay
+  # distinguishable from code failures in the checks list.
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Verify docs conform to doc-schemas.yaml
+        run: npm run docs:check
+
   # ─── Frontend Lint + Type Check ──────────────────────────
   frontend-checks:
     runs-on: ubuntu-latest
@@ -174,7 +194,7 @@ jobs:
 
   # ─── Build (smoke test) ──────────────────────────────────
   build-smoke:
-    needs: [security-checks, frontend-checks, frontend-tests, rust-checks]
+    needs: [security-checks, docs-check, frontend-checks, frontend-tests, rust-checks]
     strategy:
       matrix:
         include:

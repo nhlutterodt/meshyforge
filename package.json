@@ -12,6 +12,7 @@
     "notices:write": "node scripts/generate-third-party-notices.mjs",
     "notices:check": "node scripts/generate-third-party-notices.mjs --check",
     "layout:check": "node scripts/check-root-layout.mjs",
+    "docs:check": "node scripts/governance/check-docs.mjs",
     "licenses:npm": "node scripts/check-npm-licenses.mjs",
     "deps:check": "node scripts/check-dependency-rules.mjs",
     "bundle:check": "node scripts/check-bundle-budget.mjs",
